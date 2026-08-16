@@ -1,0 +1,3421 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MFRS Accounting System - Multi-Peranti Real-Time</title>
+
+  <!-- PWA Metadata -->
+  <meta name="theme-color" content="#0b132b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="data:application/json;base64,ewogICJuYW1lIjogIk1GUlMgQWNjb3VudGluZyBTeXN0ZW0iLAogICJzaG9ydF9uYW1lIjogIk1GUlMgQWNjb3VudCIsCiAgInN0YXJ0X3VybCI6ICIuIiwKICAiZGlzcGxheSI6ICJzdGFuZGFsb25lIiwKICAiYmFja2dyb3VuZF9jb2xvciI6ICIjMGIxMzJiIiwKICAidGhlbWVfY29sb3IiOiAiIzBiMTMyYiIKfQ==">
+
+  <!-- Tailwind CSS CDN & FontAwesome & Chart.js -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .bg-sidebar { background-color: #0b132b; }
+    .sidebar-active { background-color: #10b981; color: #ffffff !important; font-weight: 600; }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+    /* MEDIA PRINT STYLES FOR CLEAN PDF EXPORT */
+    @media print {
+      body { background-color: #ffffff !important; color: #000000 !important; }
+      #sidebar, .md\:hidden, #loading-overlay, #toast, .no-print, nav, button, select, .global-top-bar { display: none !important; }
+      main { padding: 0 !important; margin: 0 !important; width: 100% !important; overflow: visible !important; }
+      .content-section { display: none !important; }
+      .content-section:not(.hidden) { display: block !important; width: 100% !important; }
+      .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl, .shadow { box-shadow: none !important; }
+      .border { border-color: #cbd5e1 !important; }
+      .bg-slate-50, .bg-emerald-50, .bg-indigo-50 { background-color: #f8fafc !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col md:flex-row">
+
+  <!-- DYNAMIC DATALIST FOR AUTOCOMPLETE -->
+  <datalist id="coa-datalist"></datalist>
+
+  <!-- LOADING OVERLAY -->
+  <div id="loading-overlay" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex flex-col items-center justify-center text-white hidden">
+    <div class="w-12 h-12 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin mb-3"></div>
+    <div id="loading-text" class="text-xs font-bold tracking-wider uppercase">Memuatkan Data...</div>
+    <div class="text-[10px] text-slate-300 mt-1">Sila tunggu sebentar</div>
+  </div>
+
+  <!-- MOBILE HEADER -->
+  <div class="md:hidden bg-[#0b132b] text-white p-4 flex justify-between items-center sticky top-0 z-40 shadow-md">
+    <div class="flex items-center space-x-2">
+      <div class="p-1.5 bg-emerald-500 rounded-lg text-white">
+        <i class="fa-solid fa-calculator text-lg"></i>
+      </div>
+      <div>
+        <div class="font-bold text-sm tracking-wide">MFRS Accounting</div>
+        <div class="text-[10px] text-emerald-400 font-medium flex items-center gap-1">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> REAL-TIME AUTO-SYNC
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="installPWA()" id="btn-pwa-mobile" class="hidden text-xs bg-emerald-500 hover:bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-semibold">
+        <i class="fa-solid fa-download"></i> App
+      </button>
+      <button onclick="toggleSidebar()" class="p-2 text-slate-300 hover:text-white focus:outline-none">
+        <i class="fa-solid fa-bars text-xl"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- SIDEBAR NAVIGATION -->
+  <aside id="sidebar" class="w-full md:w-64 bg-sidebar text-slate-300 min-h-screen p-4 flex flex-col justify-between hidden md:flex shrink-0 transition-all duration-300 z-30">
+    <div class="space-y-6">
+      <div class="flex items-center justify-between px-2 py-1">
+        <div class="flex items-center space-x-3">
+          <div class="p-2 bg-emerald-500 rounded-xl text-white shadow-lg shadow-emerald-500/30">
+            <i class="fa-solid fa-calculator text-xl"></i>
+          </div>
+          <div>
+            <div class="font-bold text-base text-white tracking-wide">MFRS Accounting</div>
+            <div class="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> AUTO-SYNC ACTIVE
+            </div>
+          </div>
+        </div>
+        <button onclick="toggleSidebar()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition" title="Sembunyikan Sidebar">
+          <i class="fa-solid fa-chevron-left text-sm" id="sidebar-toggle-icon"></i>
+        </button>
+      </div>
+
+      <nav class="space-y-1 custom-scrollbar max-h-[calc(100vh-220px)] overflow-y-auto pr-1 text-xs">
+        <div class="text-[10px] font-bold text-slate-500 uppercase px-3 pt-2 pb-1 tracking-wider">Utama</div>
+        <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800 sidebar-active">
+          <i class="fa-solid fa-chart-line text-sm w-5"></i><span>Dashboard Utama</span>
+        </button>
+
+        <div class="text-[10px] font-bold text-slate-500 uppercase px-3 pt-4 pb-1 tracking-wider">Seksyen Input Data</div>
+        <button onclick="switchTab('coa')" id="nav-coa" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-list-check text-sm w-5"></i><span>Daftar Akaun (COA)</span>
+        </button>
+        <button onclick="switchTab('bukutunai')" id="nav-bukutunai" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-wallet text-sm w-5"></i><span>Buku Tunai</span>
+        </button>
+        <button onclick="switchTab('jurnal')" id="nav-jurnal" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-book-open text-sm w-5"></i><span>Jurnal Am & Penutupan</span>
+        </button>
+        <button onclick="switchTab('invois')" id="nav-invois" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-file-invoice-dollar text-sm w-5"></i><span>Invois Jualan</span>
+        </button>
+        <button onclick="switchTab('aset')" id="nav-aset" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-boxes-stacked text-sm w-5"></i><span>Daftar Aset (MFRS 116)</span>
+        </button>
+        <button onclick="switchTab('gaji')" id="nav-gaji" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-users text-sm w-5"></i><span>Sistem Gaji (MFRS 119)</span>
+        </button>
+
+        <div class="text-[10px] font-bold text-slate-500 uppercase px-3 pt-4 pb-1 tracking-wider">Laporan Rasmi MFRS</div>
+        <button onclick="switchTab('jadual-aset')" id="nav-jadual-aset" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-table-list text-sm w-5"></i><span>Jadual Aset Tetap (MFRS 116)</span>
+        </button>
+        <button onclick="switchTab('lejar')" id="nav-lejar" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-book text-sm w-5"></i><span>Lejar Am / Terperinci Akaun</span>
+        </button>
+        <button onclick="switchTab('tb')" id="nav-tb" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-scale-balanced text-sm w-5"></i><span>Imbangan Duga (TB)</span>
+        </button>
+        <button onclick="switchTab('pnl')" id="nav-pnl" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-file-lines text-sm w-5"></i><span>Penyata Untung Rugi (P&L)</span>
+        </button>
+        <button onclick="switchTab('bs')" id="nav-bs" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-vault text-sm w-5"></i><span>Kunci Kira-Kira (BS)</span>
+        </button>
+
+        <div class="text-[10px] font-bold text-slate-500 uppercase px-3 pt-4 pb-1 tracking-wider">Tetapan & Sync</div>
+        <button onclick="switchTab('multibiz')" id="nav-multibiz" class="nav-item w-full text-left px-3 py-2.5 rounded-lg flex items-center space-x-2.5 transition text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-sliders text-sm w-5"></i><span>Multi-Business & Sheet ID</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="pt-4 border-t border-slate-800 mt-4">
+      <button onclick="installPWA()" id="btn-pwa-desktop" class="hidden w-full text-left px-3 py-2 mb-2 rounded-lg text-xs font-semibold text-emerald-400 bg-emerald-950/80 hover:bg-emerald-900 transition flex items-center space-x-2 border border-emerald-700/50">
+        <i class="fa-solid fa-mobile-screen-button"></i>
+        <span>Pasang Aplikasi (PWA)</span>
+      </button>
+      <div class="flex items-center space-x-3 px-2 mb-2">
+        <div class="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-xs shadow">
+          A
+        </div>
+        <div class="overflow-hidden">
+          <div class="text-xs font-bold text-white truncate" id="user-display-name">Akauntan MFRS</div>
+          <div class="text-[10px] text-slate-400 truncate">akaun@mfrs.com.my</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 p-4 md:p-6 overflow-y-auto custom-scrollbar">
+
+    <!-- GLOBAL TOP BAR -->
+    <div class="global-top-bar no-print bg-white p-4 rounded-xl shadow-sm border border-slate-200/80 mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar()" class="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition" title="Papar / Sembunyi Sidebar">
+          <i class="fa-solid fa-bars text-base"></i>
+        </button>
+        <div>
+          <h1 class="text-lg font-bold text-slate-800 flex items-center gap-2" id="header-title">Dashboard Utama</h1>
+          <p class="text-xs text-slate-500" id="header-subtitle">Ringkasan kedudukan kewangan semasa mengikut piawaian MFRS</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="flex items-center gap-1">
+          <select id="select-company" onchange="onCompanySelectChange(this.value)" class="p-1.5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </select>
+          <button onclick="openCompanyModal()" title="Tambah GS ID / Entiti Baharu" class="px-2.5 py-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition font-bold text-xs shadow-sm">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+        </div>
+
+        <select id="select-year" onchange="onYearSelectChange(this.value)" class="p-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </select>
+
+        <span id="sync-status-badge" class="px-2.5 py-1.5 bg-amber-100 text-amber-800 rounded-lg font-bold text-[11px] flex items-center gap-1 border border-amber-300">
+          <i class="fa-solid fa-shield-halved text-amber-600"></i> Safety Lock (Sila Muat Naik)
+        </span>
+
+        <button onclick="refreshData()" class="px-3 py-1.5 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition font-medium flex items-center gap-1 shadow-sm" title="Tarik data dari Google Sheet ke Web App">
+          <i class="fa-solid fa-cloud-arrow-down"></i> Muat Naik Dari Sheet
+        </button>
+
+        <button onclick="syncData()" class="px-3 py-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition font-medium flex items-center gap-1 shadow-sm" title="Hantar data dari Web App ke Google Sheet">
+          <i class="fa-solid fa-cloud-arrow-up"></i> Muat Turun Ke Sheet
+        </button>
+      </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center space-x-3 text-xs border border-slate-700">
+      <i class="fa-solid fa-circle-check text-emerald-400 text-base" id="toast-icon"></i>
+      <span id="toast-message">Tindakan berjaya dilaksanakan.</span>
+    </div>
+
+    <!-- SECTION: DASHBOARD UTAMA -->
+    <section id="sec-dashboard" class="content-section space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-500 font-medium">Jumlah Hasil / Jualan</div>
+            <div class="text-xl font-bold text-slate-800 mt-1" id="dash-hasil">RM 0.00</div>
+          </div>
+          <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center text-xl">
+            <i class="fa-solid fa-money-bill-trend-up"></i>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-500 font-medium">Jumlah Belanja & Kos</div>
+            <div class="text-xl font-bold text-slate-800 mt-1" id="dash-belanja">RM 0.00</div>
+          </div>
+          <div class="w-12 h-12 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center text-xl">
+            <i class="fa-solid fa-receipt"></i>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-500 font-medium">Keuntungan / Kerugian Bersih</div>
+            <div class="text-xl font-bold text-slate-800 mt-1" id="dash-untung">RM 0.00</div>
+          </div>
+          <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-xl">
+            <i class="fa-solid fa-chart-pie"></i>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-500 font-medium">Baki Tunai & Bank (Bawa Ke Hadapan)</div>
+            <div class="text-xl font-bold text-emerald-600 mt-1" id="dash-tunai">RM 0.00</div>
+          </div>
+          <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-xl">
+            <i class="fa-solid fa-vault"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 text-white rounded-xl p-5 shadow-md border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center space-x-2 text-[11px] text-emerald-400 font-semibold tracking-wide uppercase mb-1">
+            <span>AUTOMATION ENGINE</span>
+            <span>•</span>
+            <span>MFRS YEAR-END CLOSING & BALANCING ENGINE</span>
+          </div>
+          <h2 class="text-base font-bold text-white">Enjin Penutupan Akaun & Penyeimbangan Automatik</h2>
+          <p class="text-xs text-slate-400 mt-1 max-w-2xl leading-relaxed">
+            Menjalankan proses kiraan Untung/Rugi Bersih secara automatik, menjana e-Voucher Catatan Jurnal Penutupan (<code class="bg-slate-800 px-1.5 py-0.5 rounded text-emerald-300 font-mono">JV-CLOSING-[TAHUN]</code>), menyifarkan akaun sementara Hasil & Belanja, serta memindahkan baki ke **Untung Terkumpul (Retained Earnings)** supaya Imbangan Duga & Kunci Kira-Kira sentiasa seimbang dan dibawa ke tahun baharu.
+          </p>
+        </div>
+        <button onclick="runYearEndEngine()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 shrink-0 shadow-lg shadow-emerald-500/20">
+          <i class="fa-solid fa-bolt"></i> Jalankan Penutupan & Seimbangkan Akaun
+        </button>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-slate-800 text-sm">Analisis Prestasi Kewangan Tahunan</h3>
+          <span class="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded border border-emerald-200">MFRS 101</span>
+        </div>
+        <div class="h-64 w-full relative">
+          <canvas id="financialChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: MULTI-BUSINESS & SHEET ID SETTINGS -->
+    <section id="sec-multibiz" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm">Pengurusan Multi-Perniagaan & Sambungan Google Spreadsheet ID</h3>
+            <p class="text-xs text-slate-500">Tetapkan Spreadsheet ID atau URL Google Sheet untuk setiap entiti perniagaan.</p>
+          </div>
+          <button onclick="openCompanyModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3.5 py-2 rounded-lg font-bold transition flex items-center gap-1 shadow shrink-0">
+            <i class="fa-solid fa-plus"></i> Tambah GS ID / Entiti Baharu
+          </button>
+        </div>
+
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 mb-6 space-y-3 text-xs">
+          <div class="font-bold text-slate-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-link text-emerald-600"></i> Sambungan Spreadsheet ID / URL (Entiti Semasa)
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="active-sheet-id" placeholder="Tampal Spreadsheet ID atau URL Google Sheet di sini..." class="flex-1 p-2.5 border border-slate-300 rounded-lg focus:outline-none font-mono text-xs">
+            <button onclick="saveActiveSheetId()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2.5 rounded-lg transition shrink-0">
+              <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Sheet ID
+            </button>
+          </div>
+        </div>
+
+        <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-3">Senarai Syarikat & Entiti Berdaftar</h4>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-700 uppercase border-y border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">Nama Syarikat / Entiti</th>
+                <th class="py-2.5 px-3">No. SSM</th>
+                <th class="py-2.5 px-3">Telefon & Emel</th>
+                <th class="py-2.5 px-3">Spreadsheet ID</th>
+                <th class="py-2.5 px-3 text-center">Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-companies-body" class="divide-y divide-slate-100 font-medium"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: COA -->
+    <section id="sec-coa" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-sm mb-4" id="coa-form-title">Daftar Akaun Baru (Carta Akaun / COA)</h3>
+        <form id="form-coa" onsubmit="saveCOA(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          <input type="hidden" id="edit-coa-index" value="-1">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Kod Akaun</label>
+            <input type="text" id="coa-kod" placeholder="cth: 1000 / 5000" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Nama Akaun</label>
+            <input type="text" id="coa-nama" placeholder="cth: Tunai di Maybank / Sewa" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Kategori MFRS</label>
+            <select id="coa-kategori" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="Aset Semasa">Aset Semasa (Current Assets)</option>
+              <option value="Aset Bukan Semasa">Aset Bukan Semasa (Non-Current Assets)</option>
+              <option value="Liabiliti Semasa">Liabiliti Semasa (Current Liabilities)</option>
+              <option value="Ekuiti">Ekuiti (Owner's Equity)</option>
+              <option value="Hasil">Hasil / Jualan (Revenue)</option>
+              <option value="Kos Jualan">Kos Jualan (Cost of Sales)</option>
+              <option value="Belanja Operasi">Belanja Operasi (Expenses)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Baki Permulaan (RM)</label>
+            <input type="number" step="0.01" id="coa-baki" placeholder="0.00" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none" value="0.00">
+          </div>
+          <div class="sm:col-span-2 lg:col-span-4 text-right flex justify-end gap-2">
+            <button type="button" onclick="resetCOAForm()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-4 py-2 rounded-lg transition">Batal</button>
+            <button type="submit" id="btn-save-coa" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2 rounded-lg transition">+ Simpan Akaun</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-sm mb-4">Senarai Carta Akaun Berdaftar</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 uppercase border-y border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">Kod Akaun</th>
+                <th class="py-2.5 px-3">Nama Akaun</th>
+                <th class="py-2.5 px-3">Kategori MFRS</th>
+                <th class="py-2.5 px-3 text-right">Baki Permulaan (RM)</th>
+                <th class="py-2.5 px-3 text-center">Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-coa-body" class="divide-y divide-slate-100 font-medium"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: BUKU TUNAI WITH RECEIPT UPLOAD & REF TRACKING -->
+    <section id="sec-bukutunai" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
+          <h3 class="font-bold text-slate-800 text-sm" id="bt-form-title">Input Buku Tunai (Penerimaan & Pembayaran)</h3>
+          <span class="text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-lg font-semibold flex items-center gap-1">
+            <i class="fa-solid fa-hashtag text-emerald-600"></i> No. Rujukan Terakhir: <strong id="lbl-last-bt-ref" class="font-mono text-slate-900 ml-1">Tiada</strong>
+          </span>
+        </div>
+
+        <form id="form-bukutunai" onsubmit="saveBukuTunai(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+          <input type="hidden" id="edit-bt-index" value="-1">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Tarikh Transaksi</label>
+            <input type="date" id="bt-tarikh" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">No. Rujukan / Voucher</label>
+            <input type="text" id="bt-ref" placeholder="cth: BT-2026-001" class="w-full p-2 border border-slate-300 rounded-lg font-mono focus:outline-none font-semibold text-slate-800" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Jenis Transaksi</label>
+            <select id="bt-jenis" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none font-medium">
+              <option value="Tunai Masuk (Hasil/Resit)">Tunai Masuk (Hasil/Resit)</option>
+              <option value="Tunai Keluar (Belanja/Bayaran)">Tunai Keluar (Belanja/Bayaran)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Nama / Kod Akaun</label>
+            <input type="text" id="bt-akaun" list="coa-datalist" onchange="autoMatchCategory(this.value, 'bt-kategori')" placeholder="Pilih atau Taip Akaun..." class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Kategori Akaun (MFRS)</label>
+            <input type="text" id="bt-kategori" placeholder="Kategori MFRS" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Keterangan Transaksi</label>
+            <input type="text" id="bt-keterangan" placeholder="Contoh: Belian Bahan Mentah" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Amaun (RM)</label>
+            <input type="number" step="0.01" id="bt-amaun" placeholder="0.00" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none font-semibold text-slate-800" required>
+          </div>
+
+          <div class="md:col-span-2 lg:col-span-2">
+            <label class="block font-medium text-slate-700 mb-1">Muat Naik Resit / Dokumen Sokongan</label>
+            <div class="flex items-center gap-2">
+              <label class="flex-1 cursor-pointer border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 p-2 rounded-lg text-slate-600 flex items-center justify-center gap-2 transition text-xs">
+                <i class="fa-solid fa-cloud-arrow-up text-emerald-600 text-sm"></i>
+                <span id="bt-resit-filename" class="truncate">Pilih Resit (Imej/PDF maks 2MB)</span>
+                <input type="file" id="bt-resit-input" accept="image/*,.pdf" onchange="handleBTReceiptUpload(this)" class="hidden">
+              </label>
+              <button type="button" id="btn-clear-resit" onclick="clearBTReceiptSelection()" class="hidden px-2.5 py-2 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-lg transition" title="Padam Resit">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="md:col-span-2 lg:col-span-3 text-right flex justify-end gap-2 pt-2 border-t border-slate-100 mt-2">
+            <button type="button" onclick="resetBTForm()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-4 py-2 rounded-lg transition">Batal</button>
+            <button type="submit" id="btn-save-bt" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-5 py-2 rounded-lg transition shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-plus"></i> Simpan Transaksi
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-sm mb-4">Senarai Rekod Buku Tunai</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 uppercase border-y border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">Tarikh</th>
+                <th class="py-2.5 px-3">No. Ref & Resit</th>
+                <th class="py-2.5 px-3">Jenis</th>
+                <th class="py-2.5 px-3">Nama Akaun</th>
+                <th class="py-2.5 px-3">Kategori MFRS</th>
+                <th class="py-2.5 px-3">Keterangan</th>
+                <th class="py-2.5 px-3 text-right">Debit (Masuk)</th>
+                <th class="py-2.5 px-3 text-right">Kredit (Keluar)</th>
+                <th class="py-2.5 px-3 text-center">Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-bt-body" class="divide-y divide-slate-100 font-medium"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: JURNAL AM -->
+    <section id="sec-jurnal" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-xs tracking-wider uppercase mb-4" id="jv-form-title">INPUT CATATAN JURNAL AM BAHARU (DOUBLE-ENTRY)</h3>
+        <form id="form-jurnal" onsubmit="saveJurnal(event)" class="space-y-4 text-xs">
+          <input type="hidden" id="edit-jv-index" value="-1">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Tarikh Jurnal</label>
+              <input type="date" id="jv-tarikh" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+            </div>
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">No. Rujukan Voucher</label>
+              <input type="text" id="jv-ref" value="JV-2026-001" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+            </div>
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Pembayar / Penerima</label>
+              <input type="text" id="jv-pembayar" placeholder="Nama Syarikat / Individu" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none">
+            </div>
+            <div class="md:col-span-3">
+              <label class="block font-medium text-slate-700 mb-1">Narasi / Keterangan Jurnal</label>
+              <input type="text" id="jv-narasi" placeholder="cth: Pelarasan Susut Nilai Aset Tetap Tahunan" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-200 pt-3">
+            <div class="font-semibold text-slate-700 mb-2">Baris Catatan Debit & Kredit</div>
+            <div id="jv-rows-container" class="space-y-2"></div>
+            <button type="button" onclick="addJVRow()" class="mt-2 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg border border-slate-300 font-medium">
+              + Tambah Baris Akaun
+            </button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-4 gap-3">
+            <div id="jv-balance-status" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200">
+              ❌ Belum Seimbang (Debit: RM 0.00 | Kredit: RM 0.00)
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="resetJVForm()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-4 py-2.5 rounded-lg transition">Batal</button>
+              <button type="submit" id="btn-save-jv" class="bg-indigo-600 opacity-50 cursor-not-allowed text-white font-medium px-5 py-2.5 rounded-lg transition" disabled>
+                + Simpan Catatan Jurnal
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-sm mb-4">Senarai Rekod Jurnal Am Berdaftar</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 uppercase border-y border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">Tarikh</th>
+                <th class="py-2.5 px-3">No. Ref</th>
+                <th class="py-2.5 px-3">Pembayar / Penerima</th>
+                <th class="py-2.5 px-3">Narasi</th>
+                <th class="py-2.5 px-3">Butiran Akaun (Debit / Kredit)</th>
+                <th class="py-2.5 px-3 text-center">Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-jv-body" class="divide-y divide-slate-100 font-medium"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: INVOIS JUALAN -->
+    <section id="sec-invois" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-sm mb-4" id="inv-form-title">Rekod Invois Jualan Baharu</h3>
+        <form id="form-invois" onsubmit="saveInvois(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <input type="hidden" id="edit-inv-index" value="-1">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Tarikh Invois</label>
+            <input type="date" id="inv-tarikh" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">No. Invois</label>
+            <input type="text" id="inv-no" placeholder="cth: INV-2026-001" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Nama Pelanggan / Syarikat</label>
+            <input type="text" id="inv-pelanggan" placeholder="cth: Syarikat ABC Sdn Bhd" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Status Pembayaran</label>
+            <select id="inv-status" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none">
+              <option value="Belum Dibayar (Credit)">Belum Dibayar (Credit)</option>
+              <option value="Telah Dibayar (Cash/Bank)">Telah Dibayar (Cash/Bank)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Akaun Hasil / Kod</label>
+            <input type="text" id="inv-akaun" list="coa-datalist" onchange="autoMatchCategory(this.value, 'inv-kategori')" placeholder="Pilih Akaun Hasil..." class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Kategori MFRS</label>
+            <input type="text" id="inv-kategori" value="Hasil / Jualan (Revenue)" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block font-medium text-slate-700 mb-1">Keterangan / Item Jualan</label>
+            <input type="text" id="inv-keterangan" placeholder="cth: Perkhidmatan Penyelenggaraan Sistem" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Jumlah Amaun (RM)</label>
+            <input type="number" step="0.01" id="inv-amaun" placeholder="0.00" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div class="md:col-span-2 text-right flex justify-end gap-2 pt-2">
+            <button type="button" onclick="resetInvForm()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-4 py-2.5 rounded-lg transition">Batal</button>
+            <button type="submit" id="btn-save-inv" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-5 py-2.5 rounded-lg transition shadow">+ Simpan Invois Jualan</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-sm mb-4">Senarai Invois Jualan</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 uppercase border-y border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">Tarikh</th>
+                <th class="py-2.5 px-3">No. Invois</th>
+                <th class="py-2.5 px-3">Pelanggan</th>
+                <th class="py-2.5 px-3">Keterangan</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3 text-right">Amaun (RM)</th>
+                <th class="py-2.5 px-3 text-center">Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-inv-body" class="divide-y divide-slate-100 font-medium"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: ASET TETAP (MFRS 116) -->
+    <section id="sec-aset" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
+          <h3 class="font-bold text-slate-800 text-sm" id="ast-form-title">Daftar Aset Tetap Baharu (MFRS 116)</h3>
+          <div class="flex gap-2">
+            <button onclick="openAssetCatModal()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1">
+              <i class="fa-solid fa-gear"></i> + Kategori Aset Baharu
+            </button>
+            <button onclick="autoGenerateDepreciationJV()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition flex items-center gap-1 shadow">
+              <i class="fa-solid fa-bolt"></i> Auto-Jana Jurnal Susut Nilai
+            </button>
+          </div>
+        </div>
+
+        <form id="form-aset" onsubmit="saveAset(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <input type="hidden" id="edit-ast-index" value="-1">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Nama Aset</label>
+            <input type="text" id="ast-nama" placeholder="cth: Komputer Dell XPS" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Kategori Aset</label>
+            <select id="ast-kategori" onchange="updateDepreciationRateFromCat(this.value)" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none">
+              <option value="Peralatan & Komputer (20%)">Peralatan & Komputer (20%)</option>
+              <option value="Perabot & Kelengkapan (10%)">Perabot & Kelengkapan (10%)</option>
+              <option value="Kenderaan Motor (20%)">Kenderaan Motor (20%)</option>
+              <option value="Bangunan & Hartanah (2%)">Bangunan & Hartanah (2%)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Tarikh Belian</label>
+            <input type="date" id="ast-tarikh" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Kos Belian (RM)</label>
+            <input type="number" step="0.01" id="ast-kos" placeholder="0.00" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Kadar Susut Nilai Setahun (%)</label>
+            <input type="number" step="0.1" id="ast-kadar" value="20" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div class="md:col-span-2 text-right flex justify-end gap-2 pt-2">
+            <button type="button" onclick="resetAstForm()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-4 py-2.5 rounded-lg transition">Batal</button>
+            <button type="submit" id="btn-save-ast" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-5 py-2.5 rounded-lg transition shadow">+ Daftar Aset Tetap</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-sm mb-4">Senarai Aset Tetap Berdaftar</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 uppercase border-y border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">Nama Aset</th>
+                <th class="py-2.5 px-3">Kategori</th>
+                <th class="py-2.5 px-3">Tarikh Belian</th>
+                <th class="py-2.5 px-3 text-right">Kos Belian (RM)</th>
+                <th class="py-2.5 px-3 text-center">Kadar %</th>
+                <th class="py-2.5 px-3 text-right">Susut Nilai Semasa (RM)</th>
+                <th class="py-2.5 px-3 text-right">Susut Nilai Terkumpul (RM)</th>
+                <th class="py-2.5 px-3 text-right">Nilai Buku Bersih (RM)</th>
+                <th class="py-2.5 px-3 text-center">Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-ast-body" class="divide-y divide-slate-100 font-medium"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: GAJI (MFRS 119) -->
+    <section id="sec-gaji" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-sm mb-4" id="gaji-form-title">Sistem Pengurusan Gaji Pekerja (MFRS 119)</h3>
+        <form id="form-gaji" onsubmit="saveGaji(event)" class="space-y-4 text-xs">
+          <input type="hidden" id="edit-gaji-index" value="-1">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Nama Pekerja</label>
+              <input type="text" id="gaji-nama" placeholder="cth: Ahmad Bin Zulkifli" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+            </div>
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Bulan & Tahun Gaji</label>
+              <input type="text" id="gaji-bulan" placeholder="cth: Mac 2026" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+            </div>
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Gaji Pokok (RM)</label>
+              <input type="number" step="0.01" id="gaji-pokok" oninput="calcGajiTotals()" placeholder="0.00" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-200 pt-3">
+            <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+              <div class="flex justify-between items-center mb-2">
+                <span class="font-bold text-slate-800">Elaun Tambahan</span>
+                <button type="button" onclick="addElaunRow()" class="text-[11px] bg-emerald-100 text-emerald-700 font-semibold px-2 py-1 rounded border border-emerald-200 hover:bg-emerald-200">
+                  + Tambah Baris Elaun
+                </button>
+              </div>
+              <div id="elaun-container" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+              <div class="flex justify-between items-center mb-2">
+                <span class="font-bold text-slate-800">Potongan Gaji Pekerja</span>
+                <button type="button" onclick="addPotonganRow()" class="text-[11px] bg-rose-100 text-rose-700 font-semibold px-2 py-1 rounded border border-rose-200 hover:bg-rose-200">
+                  + Tambah Baris Potongan
+                </button>
+              </div>
+              <div id="potongan-container" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-200 pt-3">
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Sumbangan KWSP Majikan (RM)</label>
+              <input type="number" step="0.01" id="gaji-kwsp" oninput="calcGajiTotals()" placeholder="0.00" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" value="0.00">
+            </div>
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Sumbangan PERKESO Majikan (RM)</label>
+              <input type="number" step="0.01" id="gaji-perkeso" oninput="calcGajiTotals()" placeholder="0.00" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" value="0.00">
+            </div>
+          </div>
+
+          <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-bold text-slate-800">
+            <div>Gaji Kasar: <span id="summary-gaji-kasar" class="text-emerald-700">RM 0.00</span></div>
+            <div>Gaji Bersih: <span id="summary-gaji-bersih" class="text-indigo-700">RM 0.00</span></div>
+            <div>Kos Majikan: <span id="summary-kos-majikan" class="text-slate-900">RM 0.00</span></div>
+          </div>
+
+          <div class="text-right flex justify-end gap-2 pt-2">
+            <button type="button" onclick="resetGajiForm()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-4 py-2.5 rounded-lg transition">Batal</button>
+            <button type="submit" id="btn-save-gaji" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-5 py-2.5 rounded-lg transition shadow">+ Proses Rekod Gaji (MFRS 119)</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-sm mb-4">Senarai Rekod Penggajian Pekerja</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 uppercase border-y border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">Nama Pekerja</th>
+                <th class="py-2.5 px-3">Bulan/Tahun</th>
+                <th class="py-2.5 px-3 text-right">Gaji Pokok</th>
+                <th class="py-2.5 px-3 text-right">Elaun</th>
+                <th class="py-2.5 px-3 text-right">Potongan</th>
+                <th class="py-2.5 px-3 text-right">Gaji Bersih</th>
+                <th class="py-2.5 px-3 text-right">Kos Majikan</th>
+                <th class="py-2.5 px-3 text-center">Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-gaji-body" class="divide-y divide-slate-100 font-medium"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: JADUAL ASET TETAP (MFRS 116 REPORT) -->
+    <section id="sec-jadual-aset" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm max-w-5xl mx-auto">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-200 pb-4 mb-4 gap-2">
+          <div>
+            <h2 class="font-bold text-base text-slate-900" id="report-company-name">Perniagaan Utama Sdn Bhd</h2>
+            <h3 class="font-semibold text-xs text-emerald-700">JADUAL ASET TETAP & SUSUT NILAI (MFRS 116)</h3>
+            <p class="text-[11px] text-slate-400" id="report-asset-period">Bagi Tahun Berakhir 31 Disember 2026</p>
+          </div>
+          <button onclick="window.print()" class="no-print bg-slate-800 hover:bg-slate-700 text-white text-xs px-3.5 py-2 rounded-lg font-medium transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-file-pdf text-rose-400"></i> Cetak / Simpan PDF
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 text-xs">
+          <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <div class="text-slate-500 font-medium">Jumlah Kos Aset Tetap</div>
+            <div class="text-base font-bold text-slate-800 mt-1" id="rpt-ast-kos">RM 0.00</div>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <div class="text-slate-500 font-medium">Susut Nilai Terkumpul</div>
+            <div class="text-base font-bold text-rose-600 mt-1" id="rpt-ast-susut">RM 0.00</div>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <div class="text-slate-500 font-medium">Nilai Buku Bersih (NBV)</div>
+            <div class="text-base font-bold text-emerald-600 mt-1" id="rpt-ast-nbv">RM 0.00</div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-700 uppercase border-y border-slate-300">
+              <tr>
+                <th class="py-2.5 px-3">Nama Aset</th>
+                <th class="py-2.5 px-3">Kategori</th>
+                <th class="py-2.5 px-3">Tarikh Belian</th>
+                <th class="py-2.5 px-3 text-right">Kos Aset (RM)</th>
+                <th class="py-2.5 px-3 text-center">Kadar %</th>
+                <th class="py-2.5 px-3 text-right">Susut Nilai Semasa (RM)</th>
+                <th class="py-2.5 px-3 text-right">Susut Nilai Terkumpul (RM)</th>
+                <th class="py-2.5 px-3 text-right">Nilai Buku Bersih (RM)</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-rpt-ast-body" class="divide-y divide-slate-200 font-medium"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: LEJAR AM TERPERINCI -->
+    <section id="sec-lejar" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm max-w-5xl mx-auto">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-200 pb-4 mb-4 gap-3">
+          <div>
+            <h2 class="font-bold text-base text-slate-900">LEJAR AM / PENYATA TERPERINCI AKAUN</h2>
+            <p class="text-[11px] text-slate-400">Papar semua pergerakan transaksi Debit, Kredit, dan Baki Berlanjutan RM</p>
+          </div>
+          <div class="w-full sm:w-auto flex items-center gap-2">
+            <select id="lejar-select-account" onchange="renderLejarView()" class="no-print p-2 border border-emerald-300 bg-emerald-50 text-emerald-900 rounded-lg text-xs font-bold focus:outline-none">
+            </select>
+            <button onclick="window.print()" class="no-print bg-slate-800 hover:bg-slate-700 text-white text-xs px-3.5 py-2 rounded-lg font-medium transition flex items-center gap-1.5 shadow-sm shrink-0">
+              <i class="fa-solid fa-file-pdf text-rose-400"></i> Cetak / Simpan PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-700 uppercase border-y border-slate-300">
+              <tr>
+                <th class="py-2.5 px-3">Tarikh</th>
+                <th class="py-2.5 px-3">Sumber Transaksi</th>
+                <th class="py-2.5 px-3">Keterangan / Narasi</th>
+                <th class="py-2.5 px-3 text-right">Debit (RM)</th>
+                <th class="py-2.5 px-3 text-right">Kredit (RM)</th>
+                <th class="py-2.5 px-3 text-right">Baki Berlanjutan (RM)</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-lejar-body" class="divide-y divide-slate-200 font-medium"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: IMBANGAN DUGA (TB) -->
+    <section id="sec-tb" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm max-w-4xl mx-auto">
+        <div class="flex justify-between items-start mb-2 no-print">
+          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Laporan Rasmi Perakaunan</span>
+          <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs px-3.5 py-2 rounded-lg font-medium transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-file-pdf text-rose-400"></i> Cetak / Simpan PDF
+          </button>
+        </div>
+
+        <div class="text-center border-b border-slate-200 pb-4 mb-4">
+          <h2 class="font-bold text-base text-slate-900" id="tb-company-name">Perniagaan Utama Sdn Bhd</h2>
+          <h3 class="font-semibold text-xs text-slate-600">IMBANGAN DUGA (TRIAL BALANCE)</h3>
+          <p class="text-[11px] text-slate-400" id="tb-period-title">Sehingga 31 Disember 2026</p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-700 uppercase border-y border-slate-300">
+              <tr>
+                <th class="py-2 px-3">Kod</th>
+                <th class="py-2 px-3">Nama Akaun</th>
+                <th class="py-2 px-3 text-right">Debit (RM)</th>
+                <th class="py-2 px-3 text-right">Kredit (RM)</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-tb-body" class="divide-y divide-slate-200 font-medium"></tbody>
+            <tfoot class="bg-slate-50 font-bold border-t-2 border-slate-800">
+              <tr>
+                <td colspan="2" class="py-2.5 px-3 text-right uppercase">Jumlah Besar:</td>
+                <td class="py-2.5 px-3 text-right text-emerald-700" id="tb-total-debit">RM 0.00</td>
+                <td class="py-2.5 px-3 text-right text-emerald-700" id="tb-total-kredit">RM 0.00</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: PENYATA UNTUNG RUGI (P&L) -->
+    <section id="sec-pnl" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm max-w-4xl mx-auto">
+        <div class="flex justify-between items-start mb-2 no-print">
+          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Laporan Rasmi Perakaunan (MFRS 101)</span>
+          <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs px-3.5 py-2 rounded-lg font-medium transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-file-pdf text-rose-400"></i> Cetak / Simpan PDF
+          </button>
+        </div>
+
+        <div class="text-center border-b border-slate-200 pb-4 mb-4">
+          <h2 class="font-bold text-base text-slate-900" id="pnl-company-name">Perniagaan Utama Sdn Bhd</h2>
+          <h3 class="font-semibold text-xs text-emerald-700">PENYATA UNTUNG RUGI (PROFIT AND LOSS STATEMENT)</h3>
+          <p class="text-[11px] text-slate-400" id="pnl-period-title">Bagi Tahun Berakhir 31 Disember 2026</p>
+        </div>
+
+        <div class="space-y-4 text-xs">
+          <!-- MFRS 2-YEAR COMPARATIVE HEADER -->
+          <div class="grid grid-cols-12 font-bold text-slate-700 border-b-2 border-slate-800 pb-2 uppercase text-[11px]">
+            <div class="col-span-6">Kategori / Akaun</div>
+            <div class="col-span-3 text-right" id="pnl-col-curr">RM (Semasa)</div>
+            <div class="col-span-3 text-right text-slate-500" id="pnl-col-prev">RM (Sebelum)</div>
+          </div>
+
+          <div>
+            <div class="font-bold text-slate-800 border-b border-slate-300 pb-1 uppercase">HASIL / JUALAN</div>
+            <div id="pnl-hasil-list" class="divide-y divide-slate-100 py-1"></div>
+            <div class="grid grid-cols-12 font-bold text-slate-900 pt-2 border-t border-slate-300">
+              <span class="col-span-6">JUMLAH HASIL</span>
+              <span class="col-span-3 text-right text-emerald-700" id="pnl-total-hasil-curr">RM 0.00</span>
+              <span class="col-span-3 text-right text-slate-500" id="pnl-total-hasil-prev">RM 0.00</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="font-bold text-slate-800 border-b border-slate-300 pb-1 uppercase">TOLAK: BELANJA OPERASI & KOS</div>
+            <div id="pnl-belanja-list" class="divide-y divide-slate-100 py-1"></div>
+            <div class="grid grid-cols-12 font-bold text-slate-900 pt-2 border-t border-slate-300">
+              <span class="col-span-6">JUMLAH BELANJA OPERASI</span>
+              <span class="col-span-3 text-right text-rose-700" id="pnl-total-belanja-curr">RM 0.00</span>
+              <span class="col-span-3 text-right text-slate-500" id="pnl-total-belanja-prev">RM 0.00</span>
+            </div>
+          </div>
+
+          <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200 grid grid-cols-12 font-bold text-xs text-emerald-900 items-center">
+            <span class="col-span-6">KEUNTUNGAN / (KERUGIAN) BERSIH TAHUN SEMASA</span>
+            <span class="col-span-3 text-right text-sm text-emerald-800" id="pnl-net-profit-curr">RM 0.00</span>
+            <span class="col-span-3 text-right text-xs text-slate-500" id="pnl-net-profit-prev">RM 0.00</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: KUNCI KIRA-KIRA (BS) -->
+    <section id="sec-bs" class="content-section hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200/80 shadow-sm max-w-4xl mx-auto">
+        <div class="flex justify-between items-start mb-2 no-print">
+          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Laporan Rasmi Perakaunan (MFRS 101)</span>
+          <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs px-3.5 py-2 rounded-lg font-medium transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-file-pdf text-rose-400"></i> Cetak / Simpan PDF
+          </button>
+        </div>
+
+        <div class="text-center border-b border-slate-200 pb-4 mb-4">
+          <h2 class="font-bold text-base text-slate-900" id="bs-company-name">Perniagaan Utama Sdn Bhd</h2>
+          <h3 class="font-semibold text-xs text-indigo-700">PENYATA KEDUDUKAN KEWANGAAN (KUNCI KIRA-KIRA)</h3>
+          <p class="text-[11px] text-slate-400" id="bs-period-title">Pada 31 Disember 2026</p>
+        </div>
+
+        <div class="space-y-4 text-xs">
+          <div class="grid grid-cols-12 font-bold text-slate-700 border-b-2 border-slate-800 pb-2 uppercase text-[11px]">
+            <div class="col-span-6">Komponen Kewangan</div>
+            <div class="col-span-3 text-right" id="bs-col-curr">RM (Semasa)</div>
+            <div class="col-span-3 text-right text-slate-500" id="bs-col-prev">RM (Sebelum)</div>
+          </div>
+
+          <div class="space-y-6">
+            <div class="space-y-3">
+              <h4 class="font-bold text-slate-900 border-b border-slate-300 pb-1 uppercase">ASET</h4>
+              <div>
+                <div class="font-semibold text-slate-700 mb-1">Aset Bukan Semasa</div>
+                <div id="bs-non-current-assets" class="space-y-1 pl-2"></div>
+              </div>
+              <div>
+                <div class="font-semibold text-slate-700 mb-1">Aset Semasa</div>
+                <div id="bs-current-assets" class="space-y-1 pl-2"></div>
+              </div>
+              <div class="grid grid-cols-12 font-bold text-slate-900 pt-2 border-t-2 border-slate-800 bg-slate-50 p-2 rounded">
+                <span class="col-span-6">JUMLAH ASET</span>
+                <span class="col-span-3 text-right text-emerald-700" id="bs-total-assets-curr">RM 0.00</span>
+                <span class="col-span-3 text-right text-slate-500" id="bs-total-assets-prev">RM 0.00</span>
+              </div>
+            </div>
+
+            <div class="space-y-3 pt-2">
+              <h4 class="font-bold text-slate-900 border-b border-slate-300 pb-1 uppercase">LIABILITI & EKUITI</h4>
+              <div>
+                <div class="font-semibold text-slate-700 mb-1">Ekuiti Pemilik & Untung Terkumpul</div>
+                <div id="bs-equity" class="space-y-1 pl-2"></div>
+              </div>
+              <div>
+                <div class="font-semibold text-slate-700 mb-1">Liabiliti Semasa</div>
+                <div id="bs-liabilities" class="space-y-1 pl-2"></div>
+              </div>
+              <div class="grid grid-cols-12 font-bold text-slate-900 pt-2 border-t-2 border-slate-800 bg-slate-50 p-2 rounded">
+                <span class="col-span-6">JUMLAH EKUITI & LIABILITI</span>
+                <span class="col-span-3 text-right text-emerald-700" id="bs-total-liab-equity-curr">RM 0.00</span>
+                <span class="col-span-3 text-right text-slate-500" id="bs-total-liab-equity-prev">RM 0.00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODAL DIALOGS -->
+    <div id="modal-company" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+      <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6 text-xs space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+          <h3 class="font-bold text-slate-800 text-sm" id="modal-company-title">Tambah Syarikat / GS ID Baharu</h3>
+          <button onclick="closeCompanyModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-base"></i></button>
+        </div>
+        <form onsubmit="saveCompanyModal(event)" class="space-y-3">
+          <input type="hidden" id="edit-comp-id" value="">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Nama Syarikat / Entiti</label>
+            <input type="text" id="m-comp-nama" placeholder="cth: Perniagaan Utama Sdn Bhd" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Nombor SSM</label>
+            <input type="text" id="m-comp-ssm" placeholder="cth: 202601009876" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none">
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">No. Telefon / Hubungan</label>
+            <input type="text" id="m-comp-telefon" placeholder="cth: 012-3456789" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none">
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Google Spreadsheet ID / URL Sheet</label>
+            <input type="text" id="m-comp-sheet" placeholder="Tampal Spreadsheet ID atau URL Google Sheet..." class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none font-mono text-xs">
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeCompanyModal()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">Batal</button>
+            <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow">Simpan Syarikat</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="modal-asset-cat" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+      <div class="bg-white rounded-xl shadow-xl w-full max-w-sm p-5 text-xs space-y-3">
+        <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+          <h3 class="font-bold text-slate-800 text-sm">Tambah Kategori Aset Baharu</h3>
+          <button onclick="closeAssetCatModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-base"></i></button>
+        </div>
+        <form onsubmit="saveCustomAssetCategory(event)" class="space-y-3">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Nama Kategori</label>
+            <input type="text" id="m-cat-nama" placeholder="cth: Mesin & Jentera Kilang" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Kadar Susut Nilai Setahun (%)</label>
+            <input type="number" step="0.1" id="m-cat-kadar" placeholder="14" class="w-full p-2 border border-slate-300 rounded-lg focus:outline-none" required>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeAssetCatModal()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">Batal</button>
+            <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg shadow">Tambah Kategori</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL RECEIPT VIEWER -->
+    <div id="modal-view-receipt" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+      <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg p-5 text-xs space-y-3 flex flex-col max-h-[90vh]">
+        <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm" id="m-receipt-title">Paparan Resit Dokumen</h3>
+            <p class="text-[10px] text-slate-500" id="m-receipt-subtitle">No. Ref / File</p>
+          </div>
+          <button onclick="closeReceiptModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+
+        <div class="flex-1 overflow-auto flex items-center justify-center bg-slate-100 rounded-lg p-2 min-h-[250px]" id="m-receipt-container">
+          <!-- Image/PDF content injected dynamically -->
+        </div>
+
+        <div class="flex justify-between items-center pt-2 border-t border-slate-200">
+          <a id="btn-download-receipt" href="#" download="resit.png" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition flex items-center gap-1">
+            <i class="fa-solid fa-download"></i> Muat Turun Resit
+          </a>
+          <button onclick="closeReceiptModal()" class="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-lg">Tutup</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-confirm" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+      <div class="bg-white rounded-xl shadow-xl w-full max-w-sm p-5 text-xs space-y-4 text-center">
+        <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-xl">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-slate-800 text-sm">Pengesahan Pemadaman</h3>
+          <p class="text-slate-500 mt-1" id="confirm-msg">Adakah anda pasti mahu memadam rekod ini?</p>
+        </div>
+        <div class="flex justify-center gap-2 pt-2">
+          <button onclick="closeConfirmModal(false)" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg font-medium">Batal</button>
+          <button id="btn-confirm-yes" onclick="closeConfirmModal(true)" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg shadow">Padam Rekod</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- JAVASCRIPT LOGIC ENGINE -->
+  <script>
+    const DEFAULT_COA = [
+      { kod: "1000", nama: "Tunai & Bank", kategori: "Aset Semasa", baki: 0.00 },
+      { kod: "1200", nama: "Aset Tetap (Peralatan & Komputer)", kategori: "Aset Bukan Semasa", baki: 0.00 },
+      { kod: "1250", nama: "Susut Nilai Terkumpul Aset Tetap", kategori: "Aset Bukan Semasa", baki: 0.00 },
+      { kod: "1300", nama: "Akaun Belum Terima (Penghutang)", kategori: "Aset Semasa", baki: 0.00 },
+      { kod: "3000", nama: "Modal Pemilik", kategori: "Ekuiti", baki: 0.00 },
+      { kod: "3100", nama: "Untung Terkumpul (Retained Earnings)", kategori: "Ekuiti", baki: 0.00 },
+      { kod: "4000", nama: "Jualan / Hasil Perkhidmatan", kategori: "Hasil", baki: 0.00 },
+      { kod: "5000", nama: "Belanja Sewa & Operasi", kategori: "Belanja Operasi", baki: 0.00 },
+      { kod: "5100", nama: "Belanja Gaji & Kos Pekerja", kategori: "Belanja Operasi", baki: 0.00 },
+      { kod: "5300", nama: "Belanja Susut Nilai Aset Tetap", kategori: "Belanja Operasi", baki: 0.00 }
+    ];
+
+    let appState = {
+      companies: [
+        {
+          id: "biz_1",
+          nama: "Perniagaan Utama Sdn Bhd",
+          ssm: "202601009876",
+          tarikh: "2026-12-31",
+          telefon: "012-3456789",
+          emel: "info@perniagaan.com",
+          matawang: "MYR - Ringgit Malaysia",
+          alamat: "Kuala Lumpur",
+          sheetId: "",
+          isFetched: false
+        }
+      ],
+      currentCompanyId: "biz_1",
+      selectedYear: "2026",
+      companyData: {
+        "biz_1": {
+          coa: JSON.parse(JSON.stringify(DEFAULT_COA)),
+          bukuTunai: [],
+          jurnal: [],
+          invois: [],
+          aset: [],
+          gaji: []
+        }
+      }
+    };
+
+    let jvRowCount = 0;
+    let myChart = null;
+    let confirmCallback = null;
+    let deferredPrompt = null;
+
+    // Temporary receipt upload variables
+    let tempBTResitData = '';
+    let tempBTResitName = '';
+
+    function getActiveData() {
+      if (!appState.companyData) appState.companyData = {};
+      if (!appState.companyData[appState.currentCompanyId]) {
+        appState.companyData[appState.currentCompanyId] = {
+          coa: JSON.parse(JSON.stringify(DEFAULT_COA)),
+          bukuTunai: [],
+          jurnal: [],
+          invois: [],
+          aset: [],
+          gaji: []
+        };
+      }
+      return appState.companyData[appState.currentCompanyId];
+    }
+
+    function fmtNum(v) {
+      const num = Number(v) || 0;
+      return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtRM(v) {
+      return 'RM ' + fmtNum(v);
+    }
+
+    function setElText(id, text) {
+      const el = document.getElementById(id);
+      if (el) el.innerText = text;
+    }
+
+    function isAccountMatch(recordAcc, targetCode, targetName) {
+      if (!recordAcc) return false;
+      const str = String(recordAcc).trim();
+      const codePart = str.split('-')[0].trim();
+      if (targetCode && (codePart === String(targetCode).trim() || str === String(targetCode).trim())) return true;
+      if (targetName && (str.toLowerCase().includes(String(targetName).trim().toLowerCase()) || String(targetName).trim().toLowerCase().includes(str.toLowerCase()))) return true;
+      return false;
+    }
+
+    function calcAccumulatedDepreciation(asset, targetYear) {
+      const kos = Number(asset.kos || 0);
+      const kadar = Number(asset.kadar || 0) / 100;
+      const buyYear = Number(getYearFromDate(asset.tarikh));
+      const currentYr = targetYear === 'ALL' ? 2026 : Number(targetYear);
+
+      if (buyYear > currentYr) {
+        return { yearly: 0, accum: 0, nbv: kos, yearsHeld: 0 };
+      }
+
+      const yearsHeld = Math.max(1, (currentYr - buyYear) + 1);
+      const yearlyDep = kos * kadar;
+      const accumDep = Math.min(kos, yearlyDep * yearsHeld);
+      const nbv = Math.max(0, kos - accumDep);
+
+      return { yearly: yearlyDep, accum: accumDep, nbv: nbv, yearsHeld: yearsHeld };
+    }
+
+    // AUTO-INCREMENT & REFERENCE TRACKER FOR BUKU TUNAI
+    function getNextBTRef() {
+      const data = getActiveData();
+      if (!data.bukuTunai || data.bukuTunai.length === 0) {
+        const yr = appState.selectedYear === 'ALL' ? '2026' : appState.selectedYear;
+        return `BT-${yr}-001`;
+      }
+
+      const refs = data.bukuTunai
+        .map(b => b.ref)
+        .filter(r => r && String(r).toUpperCase().startsWith('BT-'));
+
+      if (refs.length === 0) {
+        const yr = appState.selectedYear === 'ALL' ? '2026' : appState.selectedYear;
+        return `BT-${yr}-001`;
+      }
+
+      let maxNum = 0;
+      refs.forEach(r => {
+        const parts = String(r).split('-');
+        if (parts.length >= 3) {
+          const num = parseInt(parts[2]);
+          if (!isNaN(num) && num > maxNum) maxNum = num;
+        }
+      });
+
+      const yr = appState.selectedYear === 'ALL' ? '2026' : appState.selectedYear;
+      const nextNum = String(maxNum + 1).padStart(3, '0');
+      return `BT-${yr}-${nextNum}`;
+    }
+
+    function updateLastBTRefDisplay() {
+      const data = getActiveData();
+      const lbl = document.getElementById('lbl-last-bt-ref');
+      if (!lbl) return;
+
+      if (!data.bukuTunai || data.bukuTunai.length === 0) {
+        lbl.innerText = 'Tiada';
+        return;
+      }
+
+      const lastRecordWithRef = data.bukuTunai.find(b => b.ref);
+      if (lastRecordWithRef) {
+        lbl.innerText = lastRecordWithRef.ref;
+      } else {
+        lbl.innerText = 'Tiada';
+      }
+    }
+
+    // RECEIPT UPLOAD HANDLER
+    function handleBTReceiptUpload(input) {
+      const file = input.files[0];
+      if (file) {
+        if (file.size > 2.5 * 1024 * 1024) {
+          showToast("Saiz fail resit melebihi 2.5MB. Sila pilih imej yang lebih kecil.");
+          input.value = '';
+          return;
+        }
+        tempBTResitName = file.name;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          tempBTResitData = e.target.result;
+          const fnEl = document.getElementById('bt-resit-filename');
+          if (fnEl) fnEl.innerText = `📎 ${file.name}`;
+          document.getElementById('btn-clear-resit').classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function clearBTReceiptSelection() {
+      tempBTResitData = '';
+      tempBTResitName = '';
+      const input = document.getElementById('bt-resit-input');
+      if (input) input.value = '';
+      const fnEl = document.getElementById('bt-resit-filename');
+      if (fnEl) fnEl.innerText = 'Pilih Resit (Imej/PDF maks 2MB)';
+      document.getElementById('btn-clear-resit').classList.add('hidden');
+    }
+
+    function viewBTReceipt(idx) {
+      const data = getActiveData();
+      const filtered = filterByYear(data.bukuTunai, 'tarikh');
+      const item = filtered[idx];
+
+      if (!item || !item.resitData) {
+        showToast("Tiada imej resit dilampirkan bagi rekod ini.");
+        return;
+      }
+
+      setElText('m-receipt-title', `Resit: ${item.ref || 'BT'}`);
+      setElText('m-receipt-subtitle', `${item.keterangan} (${item.tarikh}) - ${fmtRM(item.amaun)}`);
+
+      const container = document.getElementById('m-receipt-container');
+      const dlBtn = document.getElementById('btn-download-receipt');
+
+      if (item.resitData.startsWith('data:image')) {
+        container.innerHTML = `<img src="${item.resitData}" class="max-w-full max-h-[60vh] object-contain rounded border shadow-sm">`;
+      } else if (item.resitData.startsWith('data:application/pdf')) {
+        container.innerHTML = `<embed src="${item.resitData}" type="application/pdf" width="100%" height="350px" class="rounded border">`;
+      } else {
+        container.innerHTML = `<div class="p-4 text-center text-slate-500"><i class="fa-solid fa-file text-3xl mb-2 text-slate-400"></i><p>Dokumen resit dilampirkan: ${item.resitName || 'Fail'}</p></div>`;
+      }
+
+      dlBtn.href = item.resitData;
+      dlBtn.download = item.resitName || `resit_${item.ref || 'bt'}.png`;
+
+      document.getElementById('modal-view-receipt').classList.remove('hidden');
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('modal-view-receipt').classList.add('hidden');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLocalStorage();
+      initChart();
+      updateCompanySelector();
+      updateYearSelector();
+      addJVRow();
+      addJVRow();
+      addElaunRow();
+      addPotonganRow();
+      recalculateAll();
+      hideLoading();
+    });
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('btn-pwa-mobile').classList.remove('hidden');
+      document.getElementById('btn-pwa-desktop').classList.remove('hidden');
+    });
+
+    function installPWA() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(() => {
+          deferredPrompt = null;
+          document.getElementById('btn-pwa-mobile').classList.add('hidden');
+          document.getElementById('btn-pwa-desktop').classList.add('hidden');
+        });
+      }
+    }
+
+    function loadLocalStorage() {
+      const saved = localStorage.getItem('mfrs_accounting_data_v3');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.companies) {
+            appState = parsed;
+            if (!appState.companyData) appState.companyData = {};
+            appState.companies.forEach(comp => {
+              if (!appState.companyData[comp.id]) {
+                appState.companyData[comp.id] = {
+                  coa: JSON.parse(JSON.stringify(DEFAULT_COA)),
+                  bukuTunai: [],
+                  jurnal: [],
+                  invois: [],
+                  aset: [],
+                  gaji: []
+                };
+              }
+            });
+          }
+        } catch(e) { console.error(e); }
+      }
+    }
+
+    function saveLocalStorage() {
+      localStorage.setItem('mfrs_accounting_data_v3', JSON.stringify(appState));
+    }
+
+    function triggerRealtimeSync() {
+      saveLocalStorage();
+      const activeComp = appState.companies.find(c => c.id === appState.currentCompanyId);
+      const sheetId = activeComp ? activeComp.sheetId : '';
+
+      if (!sheetId) return;
+
+      if (!activeComp.isFetched) {
+        const badge = document.getElementById('sync-status-badge');
+        if (badge) {
+          badge.className = "px-2.5 py-1.5 bg-amber-100 text-amber-800 rounded-lg font-bold text-[11px] flex items-center gap-1 border border-amber-300";
+          badge.innerHTML = `<i class="fa-solid fa-shield-halved text-amber-600"></i> Safety Lock (Sila Muat Naik)`;
+        }
+        return;
+      }
+
+      const badge = document.getElementById('sync-status-badge');
+      if (badge) {
+        badge.className = "px-2.5 py-1.5 bg-amber-100 text-amber-800 rounded-lg font-bold text-[11px] flex items-center gap-1 border border-amber-300";
+        badge.innerHTML = `<i class="fa-solid fa-spinner animate-spin text-amber-600"></i> Auto-Syncing...`;
+      }
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        const data = getActiveData();
+        const payload = {
+          company: activeComp,
+          coa: data.coa,
+          bukuTunai: data.bukuTunai,
+          jurnal: data.jurnal,
+          invois: data.invois,
+          aset: data.aset,
+          gaji: data.gaji,
+          forceOverwrite: false
+        };
+
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (badge) {
+              badge.className = "px-2.5 py-1.5 bg-emerald-100 text-emerald-800 rounded-lg font-bold text-[11px] flex items-center gap-1 border border-emerald-300";
+              badge.innerHTML = `<i class="fa-solid fa-bolt text-emerald-600 animate-pulse"></i> Auto-Sync Active`;
+            }
+          })
+          .withFailureHandler((err) => {
+            if (badge) {
+              badge.className = "px-2.5 py-1.5 bg-rose-100 text-rose-800 rounded-lg font-bold text-[11px] flex items-center gap-1 border border-rose-300";
+              badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-600"></i> Sync Error`;
+            }
+          })
+          .simpanKeSheets(sheetId, payload);
+      }
+    }
+
+    function showLoading(msg) {
+      document.getElementById('loading-text').innerText = msg || 'Memuatkan Data...';
+      document.getElementById('loading-overlay').classList.remove('hidden');
+    }
+
+    function hideLoading() {
+      document.getElementById('loading-overlay').classList.add('hidden');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').innerText = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => { toast.classList.add('translate-y-20', 'opacity-0'); }, 3000);
+    }
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const icon = document.getElementById('sidebar-toggle-icon');
+      if (!sidebar) return;
+
+      const isHidden = window.getComputedStyle(sidebar).display === 'none';
+      if (isHidden) {
+        sidebar.style.display = 'flex';
+        sidebar.classList.remove('hidden');
+        if (icon) icon.className = 'fa-solid fa-chevron-left text-sm';
+        showToast("Sidebar dipaparkan.");
+      } else {
+        sidebar.style.display = 'none';
+        sidebar.classList.add('hidden');
+        if (icon) icon.className = 'fa-solid fa-chevron-right text-sm';
+        showToast("Sidebar disembunyikan.");
+      }
+    }
+
+    function cleanSheetId(idOrUrl) {
+      if (!idOrUrl) return '';
+      let str = String(idOrUrl).trim();
+      let match = str.match(/\/d\/([a-zA-Z0-9-_]+)/);
+      if (match && match[1]) return match[1];
+      return str;
+    }
+
+    function getYearFromDate(v) {
+      if (!v) return '2026';
+      let str = String(v).trim();
+      let match = str.match(/\b(20\d\d)\b/);
+      if (match && match[1]) return match[1];
+      if (str.length >= 4 && !isNaN(str.substring(0,4))) return str.substring(0,4);
+      return '2026';
+    }
+
+    function updateCompanySelector() {
+      const sel = document.getElementById('select-company');
+      sel.innerHTML = appState.companies.map(c => `
+        <option value="${c.id}" ${c.id === appState.currentCompanyId ? 'selected' : ''}>${c.nama}</option>
+      `).join('');
+
+      const activeComp = appState.companies.find(c => c.id === appState.currentCompanyId);
+      if (activeComp) {
+        document.getElementById('active-sheet-id').value = activeComp.sheetId || '';
+        setElText('report-company-name', activeComp.nama);
+        setElText('tb-company-name', activeComp.nama);
+        setElText('pnl-company-name', activeComp.nama);
+        setElText('bs-company-name', activeComp.nama);
+
+        const badge = document.getElementById('sync-status-badge');
+        if (badge) {
+          if (activeComp.isFetched) {
+            badge.className = "px-2.5 py-1.5 bg-emerald-100 text-emerald-800 rounded-lg font-bold text-[11px] flex items-center gap-1 border border-emerald-300";
+            badge.innerHTML = `<i class="fa-solid fa-bolt text-emerald-600 animate-pulse"></i> Auto-Sync Active`;
+          } else {
+            badge.className = "px-2.5 py-1.5 bg-amber-100 text-amber-800 rounded-lg font-bold text-[11px] flex items-center gap-1 border border-amber-300";
+            badge.innerHTML = `<i class="fa-solid fa-shield-halved text-amber-600"></i> Safety Lock (Sila Muat Naik)`;
+          }
+        }
+      }
+      renderCompanyTable();
+    }
+
+    function onCompanySelectChange(compId) {
+      appState.currentCompanyId = compId;
+      updateCompanySelector();
+      updateYearSelector();
+      resetAllForms();
+      recalculateAll();
+      saveLocalStorage();
+      showToast("Tukar entiti syarikat.");
+    }
+
+    function resetAllForms() {
+      resetCOAForm();
+      resetBTForm();
+      resetJVForm();
+      resetInvForm();
+      resetAstForm();
+      resetGajiForm();
+    }
+
+    function updateYearSelector() {
+      const data = getActiveData();
+      let yearsSet = new Set(['2024', '2025', '2026', '2027']);
+      const extractYears = (arr, field) => {
+        if (arr && Array.isArray(arr)) {
+          arr.forEach(i => { if (i[field]) yearsSet.add(getYearFromDate(i[field])); });
+        }
+      };
+
+      extractYears(data.bukuTunai, 'tarikh');
+      extractYears(data.jurnal, 'tarikh');
+      extractYears(data.invois, 'tarikh');
+      extractYears(data.aset, 'tarikh');
+
+      const sortedYears = Array.from(yearsSet).sort();
+      const sel = document.getElementById('select-year');
+      sel.innerHTML = `<option value="ALL" ${appState.selectedYear === 'ALL' ? 'selected' : ''}>Semua Tahun (Multi-Year)</option>` +
+        sortedYears.map(y => `<option value="${y}" ${y === appState.selectedYear ? 'selected' : ''}>Tahun ${y}</option>`).join('');
+    }
+
+    function onYearSelectChange(y) {
+      appState.selectedYear = y;
+      resetBTForm();
+      recalculateAll();
+      showToast(`Tukar tahun kewangan ke ${y === 'ALL' ? 'Semua Tahun' : y}.`);
+    }
+
+    function saveActiveSheetId() {
+      const activeComp = appState.companies.find(c => c.id === appState.currentCompanyId);
+      if (activeComp) {
+        const raw = document.getElementById('active-sheet-id').value;
+        activeComp.sheetId = cleanSheetId(raw);
+        saveLocalStorage();
+        triggerRealtimeSync();
+        showToast("Spreadsheet ID berjaya disimpan & diselaraskan!");
+      }
+    }
+
+    function refreshData() {
+      const activeComp = appState.companies.find(c => c.id === appState.currentCompanyId);
+      const sheetId = activeComp ? activeComp.sheetId : '';
+
+      if (!sheetId) {
+        showToast("Sila masukkan Spreadsheet ID terlebih dahulu.");
+        return;
+      }
+
+      showLoading("Memuat Naik Data Dari Google Sheets...");
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler((res) => {
+            hideLoading();
+            if (res && res.success && res.data) {
+              const data = getActiveData();
+              if (res.data.coa && res.data.coa.length) data.coa = res.data.coa;
+              if (res.data.bukuTunai) data.bukuTunai = res.data.bukuTunai;
+              if (res.data.jurnal) data.jurnal = res.data.jurnal;
+              if (res.data.invois) data.invois = res.data.invois;
+              if (res.data.aset) data.aset = res.data.aset;
+              if (res.data.gaji) data.gaji = res.data.gaji;
+
+              activeComp.isFetched = true;
+              saveLocalStorage();
+
+              const badge = document.getElementById('sync-status-badge');
+              if (badge) {
+                badge.className = "px-2.5 py-1.5 bg-emerald-100 text-emerald-800 rounded-lg font-bold text-[11px] flex items-center gap-1 border border-emerald-300";
+                badge.innerHTML = `<i class="fa-solid fa-bolt text-emerald-600 animate-pulse"></i> Auto-Sync Active`;
+              }
+
+              updateYearSelector();
+              resetBTForm();
+              recalculateAll();
+              showToast("Data dari Google Sheet berjaya dimuat naik!");
+            } else {
+              showToast("Status: " + (res.message || "Gagal muat data."));
+            }
+          })
+          .withFailureHandler((err) => {
+            hideLoading();
+            showToast("Ralat Muat: " + err.message);
+          })
+          .muatDariSheets(sheetId);
+      } else {
+        setTimeout(() => {
+          hideLoading();
+          activeComp.isFetched = true;
+          resetBTForm();
+          recalculateAll();
+          showToast("Data terkini dimuat naik.");
+        }, 500);
+      }
+    }
+
+    function syncData() {
+      const activeComp = appState.companies.find(c => c.id === appState.currentCompanyId);
+      const sheetId = activeComp ? activeComp.sheetId : '';
+
+      if (!sheetId) {
+        showToast("Sila masukkan Spreadsheet ID terlebih dahulu.");
+        return;
+      }
+
+      showLoading("Memuat Turun Data Ke Google Sheets...");
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        const data = getActiveData();
+        const payload = { 
+          company: activeComp, 
+          coa: data.coa, 
+          bukuTunai: data.bukuTunai, 
+          jurnal: data.jurnal, 
+          invois: data.invois, 
+          aset: data.aset, 
+          gaji: data.gaji,
+          forceOverwrite: true
+        };
+
+        google.script.run
+          .withSuccessHandler((res) => {
+            hideLoading();
+            if (res && res.success) {
+              activeComp.isFetched = true;
+              saveLocalStorage();
+              showToast(res.message || "Data berjaya dimuat turun ke Google Sheets!");
+            } else showToast("Ralat: " + (res.message || "Gagal muat turun data."));
+          })
+          .withFailureHandler((err) => {
+            hideLoading();
+            showToast("Ralat Simpan: " + err.message);
+          })
+          .simpanKeSheets(sheetId, payload);
+      } else {
+        setTimeout(() => {
+          hideLoading();
+          activeComp.isFetched = true;
+          saveLocalStorage();
+          showToast("Data berjaya dimuat turun ke Google Sheets!");
+        }, 500);
+      }
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.content-section').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('sidebar-active'));
+
+      const sec = document.getElementById('sec-' + tabId);
+      const nav = document.getElementById('nav-' + tabId);
+
+      if (sec) sec.classList.remove('hidden');
+      if (nav) nav.classList.add('sidebar-active');
+
+      document.getElementById('header-title').innerText = nav ? nav.querySelector('span').innerText : 'Dashboard';
+
+      if (tabId === 'bukutunai') {
+        updateLastBTRefDisplay();
+      }
+
+      recalculateAll();
+    }
+
+    function initChart() {
+      const ctx = document.getElementById('financialChart').getContext('2d');
+      myChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Hasil / Jualan', 'Belanja & Kos', 'Keuntungan / Kerugian Bersih'],
+          datasets: [{
+            label: 'Amaun (RM)',
+            data: [0, 0, 0],
+            backgroundColor: ['rgba(16, 185, 129, 0.85)', 'rgba(244, 63, 94, 0.85)', 'rgba(99, 102, 241, 0.85)'],
+            borderColor: ['#10b981', '#f43f5e', '#6366f1'],
+            borderWidth: 1.5,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { callback: v => 'RM ' + fmtNum(v) } } }
+        }
+      });
+    }
+
+    function recalculateAll() {
+      updateCOADatalist();
+      updateLastBTRefDisplay();
+      renderAllTables();
+      renderReports();
+      saveLocalStorage();
+    }
+
+    function updateCOADatalist() {
+      const data = getActiveData();
+      const dl = document.getElementById('coa-datalist');
+      if (dl) {
+        dl.innerHTML = data.coa.map(c => `<option value="${c.kod} - ${c.nama}">${c.kategori}</option>`).join('');
+      }
+
+      const lejarSel = document.getElementById('lejar-select-account');
+      if (lejarSel) {
+        const currentVal = lejarSel.value;
+        lejarSel.innerHTML = data.coa.map(c => `<option value="${c.kod}">${c.kod} - ${c.nama}</option>`).join('');
+        if (currentVal && data.coa.some(c => c.kod === currentVal)) {
+          lejarSel.value = currentVal;
+        } else if (data.coa.length > 0) {
+          lejarSel.value = data.coa[0].kod;
+        }
+      }
+    }
+
+    function autoMatchCategory(val, targetInputId) {
+      if (!val) return;
+      const data = getActiveData();
+      const code = val.split('-')[0].trim();
+      const match = data.coa.find(c => c.kod === code || val.includes(c.nama));
+      if (match) {
+        document.getElementById(targetInputId).value = match.kategori;
+      }
+    }
+
+    function filterByYear(arr, dateField) {
+      if (!arr || !Array.isArray(arr)) return [];
+      if (appState.selectedYear === 'ALL') return arr;
+      return arr.filter(item => getYearFromDate(item[dateField]) === appState.selectedYear);
+    }
+
+    function filterUpToYear(arr, dateField, targetYear) {
+      if (!arr || !Array.isArray(arr)) return [];
+      if (targetYear === 'ALL') return arr;
+      const targetYr = Number(targetYear);
+      return arr.filter(item => Number(getYearFromDate(item[dateField])) <= targetYr);
+    }
+
+    function runYearEndEngine() {
+      const data = getActiveData();
+      const yearsSet = new Set(['2024', '2025', '2026', '2027']);
+      data.aset.forEach(a => yearsSet.add(getYearFromDate(a.tarikh)));
+      data.bukuTunai.forEach(b => yearsSet.add(getYearFromDate(b.tarikh)));
+      data.invois.forEach(i => yearsSet.add(getYearFromDate(i.tarikh)));
+
+      const sortedYears = Array.from(yearsSet).sort();
+
+      sortedYears.forEach(yr => {
+        let yearDep = 0;
+        data.aset.forEach(ast => {
+          const dep = calcAccumulatedDepreciation(ast, yr);
+          yearDep += dep.yearly;
+        });
+
+        if (yearDep > 0) {
+          const depRef = `JV-SUSUTNILAI-${yr}`;
+          const depIdx = data.jurnal.findIndex(j => j.ref === depRef);
+          
+          const depExpAcc = data.coa.find(c => c.kategori.includes('Belanja') && c.nama.toLowerCase().includes('susut nilai')) || { kod: '5300', nama: 'Belanja Susut Nilai Aset Tetap' };
+          const depAccAcc = data.coa.find(c => c.kategori.includes('Aset') && c.nama.toLowerCase().includes('susut nilai')) || { kod: '1250', nama: 'Susut Nilai Terkumpul Aset Tetap' };
+
+          const depJV = {
+            ref: depRef,
+            tarikh: `${yr}-12-31`,
+            pembayarPenerima: "Automasi MFRS 116 Engine",
+            narasi: `Pelarasan Susut Nilai Aset Tetap Tahunan (${yr})`,
+            rows: [
+              { akaun: `${depExpAcc.kod} - ${depExpAcc.nama}`, kategori: "Belanja Operasi", debit: yearDep, kredit: 0 },
+              { akaun: `${depAccAcc.kod} - ${depAccAcc.nama}`, kategori: "Aset Bukan Semasa", debit: 0, kredit: yearDep }
+            ]
+          };
+          if (depIdx >= 0) data.jurnal[depIdx] = depJV;
+          else data.jurnal.unshift(depJV);
+        }
+
+        let totHasil = 0;
+        let totBelanja = 0;
+
+        data.invois.filter(i => getYearFromDate(i.tarikh) === yr).forEach(inv => totHasil += Number(inv.amaun || 0));
+        data.bukuTunai.filter(b => getYearFromDate(b.tarikh) === yr).forEach(bt => {
+          const amt = Number(bt.amaun || 0);
+          if (bt.jenis.includes("Masuk")) totHasil += amt;
+          else totBelanja += amt;
+        });
+        totBelanja += yearDep;
+
+        const netProfit = totHasil - totBelanja;
+        const closeRef = `JV-CLOSING-${yr}`;
+        const closeIdx = data.jurnal.findIndex(j => j.ref === closeRef);
+
+        const revAcc = data.coa.find(c => c.kategori.toLowerCase().includes('hasil')) || { kod: '4000', nama: 'Jualan / Hasil Perkhidmatan' };
+        const expAcc = data.coa.find(c => c.kategori.toLowerCase().includes('belanja')) || { kod: '5000', nama: 'Belanja Sewa & Operasi' };
+        const retAcc = data.coa.find(c => c.nama.toLowerCase().includes('untung terkumpul') || c.kod === '3100') || { kod: '3100', nama: 'Untung Terkumpul (Retained Earnings)' };
+
+        const closeJV = {
+          ref: closeRef,
+          tarikh: `${yr}-12-31`,
+          pembayarPenerima: "Automasi MFRS Penutupan Akaun",
+          narasi: `Penutupan Akaun Akhir Tahun & Pemindahan Untung Bersih ke Untung Terkumpul (${yr})`,
+          rows: [
+            { akaun: `${revAcc.kod} - ${revAcc.nama}`, kategori: "Hasil", debit: totHasil, kredit: 0 },
+            { akaun: `${expAcc.kod} - ${expAcc.nama}`, kategori: "Belanja Operasi", debit: 0, kredit: totBelanja },
+            { akaun: `${retAcc.kod} - ${retAcc.nama}`, kategori: "Ekuiti", debit: netProfit < 0 ? Math.abs(netProfit) : 0, kredit: netProfit >= 0 ? netProfit : 0 }
+          ]
+        };
+
+        if (closeIdx >= 0) data.jurnal[closeIdx] = closeJV;
+        else data.jurnal.unshift(closeJV);
+      });
+
+      recalculateAll();
+      triggerRealtimeSync();
+      showToast(`Penutupan Akaun Akhir Tahun Berjaya! e-Voucher Penutupan & Susut Nilai telah dijana & seimbang.`);
+    }
+
+    // COA CRUD
+    function saveCOA(e) {
+      e.preventDefault();
+      const data = getActiveData();
+      const idx = parseInt(document.getElementById('edit-coa-index').value);
+      const kod = document.getElementById('coa-kod').value.trim();
+      const nama = document.getElementById('coa-nama').value.trim();
+
+      if (idx < 0) {
+        const isDup = data.coa.some(c => c.kod.toLowerCase() === kod.toLowerCase() || c.nama.toLowerCase() === nama.toLowerCase());
+        if (isDup) {
+          showToast("Ralat: Kod atau Nama Akaun ini telah wujud dalam COA!");
+          return;
+        }
+      }
+
+      const obj = {
+        kod: kod,
+        nama: nama,
+        kategori: document.getElementById('coa-kategori').value,
+        baki: parseFloat(document.getElementById('coa-baki').value) || 0
+      };
+
+      if (idx >= 0) {
+        data.coa[idx] = obj;
+        showToast("Akaun berjaya dikemaskini!");
+      } else {
+        data.coa.push(obj);
+        showToast("Akaun baharu didaftarkan!");
+      }
+      resetCOAForm();
+      recalculateAll();
+      triggerRealtimeSync();
+    }
+
+    function editCOA(idx) {
+      const data = getActiveData();
+      const item = data.coa[idx];
+      if (!item) return;
+      document.getElementById('edit-coa-index').value = idx;
+      document.getElementById('coa-kod').value = item.kod;
+      document.getElementById('coa-nama').value = item.nama;
+      document.getElementById('coa-kategori').value = item.kategori;
+      document.getElementById('coa-baki').value = item.baki;
+      document.getElementById('coa-form-title').innerText = "Edit Akaun (COA)";
+      document.getElementById('btn-save-coa').innerText = "Kemaskini Akaun";
+    }
+
+    function deleteCOA(idx) {
+      confirmModal("Adakah anda pasti mahu memadam akaun COA ini?", () => {
+        const data = getActiveData();
+        data.coa.splice(idx, 1);
+        recalculateAll();
+        triggerRealtimeSync();
+        showToast("Akaun dipadam.");
+      });
+    }
+
+    function resetCOAForm() {
+      document.getElementById('form-coa').reset();
+      document.getElementById('edit-coa-index').value = "-1";
+      document.getElementById('coa-form-title').innerText = "Daftar Akaun Baru (Carta Akaun / COA)";
+      document.getElementById('btn-save-coa').innerText = "+ Simpan Akaun";
+    }
+
+    // BUKU TUNAI CRUD WITH RECEIPT & REF NO
+    function saveBukuTunai(e) {
+      e.preventDefault();
+      const data = getActiveData();
+      const idx = parseInt(document.getElementById('edit-bt-index').value);
+      const tarikh = document.getElementById('bt-tarikh').value;
+      const ref = document.getElementById('bt-ref').value.trim();
+      const akaun = document.getElementById('bt-akaun').value;
+      const amaun = parseFloat(document.getElementById('bt-amaun').value) || 0;
+      const ket = document.getElementById('bt-keterangan').value.trim();
+
+      if (idx < 0) {
+        const isDup = data.bukuTunai.some(b => (b.ref && b.ref.toLowerCase() === ref.toLowerCase()) || (b.tarikh === tarikh && b.akaun === akaun && b.amaun === amaun && b.keterangan.trim().toLowerCase() === ket.toLowerCase()));
+        if (isDup) {
+          showToast("Amaran: No. Rujukan atau transaksi Buku Tunai bertindih telah direkodkan!");
+          return;
+        }
+      }
+
+      const obj = {
+        id: idx >= 0 ? data.bukuTunai[idx].id : ('BT_' + Date.now()),
+        tarikh: tarikh,
+        ref: ref || getNextBTRef(),
+        jenis: document.getElementById('bt-jenis').value,
+        akaun: akaun,
+        kategori: document.getElementById('bt-kategori').value,
+        keterangan: ket,
+        amaun: amaun,
+        resitData: tempBTResitData || (idx >= 0 ? data.bukuTunai[idx].resitData : ''),
+        resitName: tempBTResitName || (idx >= 0 ? data.bukuTunai[idx].resitName : '')
+      };
+
+      if (idx >= 0) {
+        data.bukuTunai[idx] = obj;
+        showToast("Transaksi Buku Tunai dikemaskini!");
+      } else {
+        data.bukuTunai.unshift(obj);
+        showToast("Transaksi Buku Tunai disimpan!");
+      }
+
+      resetBTForm();
+      recalculateAll();
+      triggerRealtimeSync();
+    }
+
+    function editBT(targetIndex) {
+      const data = getActiveData();
+      const item = data.bukuTunai[targetIndex];
+      if (!item) return;
+      document.getElementById('edit-bt-index').value = targetIndex;
+      document.getElementById('bt-tarikh').value = item.tarikh;
+      document.getElementById('bt-ref').value = item.ref || getNextBTRef();
+      document.getElementById('bt-jenis').value = item.jenis;
+      document.getElementById('bt-akaun').value = item.akaun;
+      document.getElementById('bt-kategori').value = item.kategori;
+      document.getElementById('bt-keterangan').value = item.keterangan;
+      document.getElementById('bt-amaun').value = item.amaun;
+
+      tempBTResitData = item.resitData || '';
+      tempBTResitName = item.resitName || '';
+
+      const fnEl = document.getElementById('bt-resit-filename');
+      if (item.resitName) {
+        if (fnEl) fnEl.innerText = `📎 ${item.resitName}`;
+        document.getElementById('btn-clear-resit').classList.remove('hidden');
+      } else {
+        if (fnEl) fnEl.innerText = 'Pilih Resit (Imej/PDF maks 2MB)';
+        document.getElementById('btn-clear-resit').classList.add('hidden');
+      }
+
+      document.getElementById('bt-form-title').innerText = "Edit Transaksi Buku Tunai";
+      document.getElementById('btn-save-bt').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Kemaskini Transaksi';
+    }
+
+    function deleteBT(targetIndex) {
+      confirmModal("Memadam rekod Buku Tunai ini?", () => {
+        const data = getActiveData();
+        if (targetIndex >= 0 && targetIndex < data.bukuTunai.length) {
+          data.bukuTunai.splice(targetIndex, 1);
+          resetBTForm();
+          recalculateAll();
+          triggerRealtimeSync();
+          showToast("Rekod dipadam.");
+        }
+      });
+    }
+
+    function resetBTForm() {
+      document.getElementById('form-bukutunai').reset();
+      document.getElementById('edit-bt-index').value = "-1";
+      document.getElementById('bt-ref').value = getNextBTRef();
+      clearBTReceiptSelection();
+      updateLastBTRefDisplay();
+      document.getElementById('bt-form-title').innerText = "Input Buku Tunai (Penerimaan & Pembayaran)";
+      document.getElementById('btn-save-bt').innerHTML = '<i class="fa-solid fa-plus"></i> Simpan Transaksi';
+    }
+
+    function addJVRow(akaunVal = '', kategoriVal = 'Belanja Operasi', debitVal = '0.00', kreditVal = '0.00') {
+      jvRowCount++;
+      const container = document.getElementById('jv-rows-container');
+      const div = document.createElement('div');
+      div.className = "flex flex-col sm:flex-row items-center gap-2 bg-slate-50 p-2 rounded-lg border border-slate-200 id-jv-row";
+      div.id = `jv-row-${jvRowCount}`;
+
+      div.innerHTML = `
+        <input type="text" list="coa-datalist" value="${akaunVal}" onchange="autoMatchCategory(this.value, 'jv-cat-${jvRowCount}')" placeholder="Taip / Pilih Akaun" class="w-full sm:w-1/3 p-1.5 border border-slate-300 rounded text-xs jv-akaun">
+        <input type="text" id="jv-cat-${jvRowCount}" value="${kategoriVal}" placeholder="Kategori MFRS" class="w-full sm:w-1/4 p-1.5 border border-slate-300 rounded text-xs jv-kategori">
+        <input type="number" step="0.01" value="${debitVal}" placeholder="Debit (RM)" oninput="calcJVBalance()" class="w-full sm:w-1/5 p-1.5 border border-slate-300 rounded text-xs jv-debit">
+        <input type="number" step="0.01" value="${kreditVal}" placeholder="Kredit (RM)" oninput="calcJVBalance()" class="w-full sm:w-1/5 p-1.5 border border-slate-300 rounded text-xs jv-kredit">
+        <button type="button" onclick="this.parentElement.remove(); calcJVBalance();" class="text-rose-500 hover:text-rose-700 px-1"><i class="fa-solid fa-trash-can"></i></button>
+      `;
+      container.appendChild(div);
+      calcJVBalance();
+    }
+
+    function calcJVBalance() {
+      let totalDeb = 0;
+      let totalKre = 0;
+
+      document.querySelectorAll('.jv-debit').forEach(el => totalDeb += parseFloat(el.value) || 0);
+      document.querySelectorAll('.jv-kredit').forEach(el => totalKre += parseFloat(el.value) || 0);
+
+      const statusBox = document.getElementById('jv-balance-status');
+      const btn = document.getElementById('btn-save-jv');
+
+      if (totalDeb > 0 && Math.abs(totalDeb - totalKre) < 0.01) {
+        statusBox.className = "text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200";
+        statusBox.innerText = `✅ Seimbang (Debit: ${fmtRM(totalDeb)} | Kredit: ${fmtRM(totalKre)})`;
+        btn.disabled = false;
+        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+      } else {
+        statusBox.className = "text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200";
+        statusBox.innerText = `❌ Belum Seimbang (Debit: ${fmtRM(totalDeb)} | Kredit: ${fmtRM(totalKre)})`;
+        btn.disabled = true;
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+      }
+    }
+
+    function saveJurnal(e) {
+      e.preventDefault();
+      const data = getActiveData();
+      const idx = parseInt(document.getElementById('edit-jv-index').value);
+      const ref = document.getElementById('jv-ref').value.trim();
+
+      if (idx < 0) {
+        const isDup = data.jurnal.some(j => j.ref.toLowerCase() === ref.toLowerCase());
+        if (isDup) {
+          showToast("Ralat: No. Rujukan Jurnal ini telah wujud!");
+          return;
+        }
+      }
+
+      const rows = [];
+      document.querySelectorAll('.id-jv-row').forEach(rowEl => {
+        rows.push({
+          akaun: rowEl.querySelector('.jv-akaun').value,
+          kategori: rowEl.querySelector('.jv-kategori').value,
+          debit: parseFloat(rowEl.querySelector('.jv-debit').value) || 0,
+          kredit: parseFloat(rowEl.querySelector('.jv-kredit').value) || 0
+        });
+      });
+
+      const obj = {
+        ref: ref,
+        tarikh: document.getElementById('jv-tarikh').value,
+        pembayarPenerima: document.getElementById('jv-pembayar').value,
+        narasi: document.getElementById('jv-narasi').value,
+        rows: rows
+      };
+
+      if (idx >= 0) {
+        data.jurnal[idx] = obj;
+        showToast("Jurnal Am dikemaskini!");
+      } else {
+        data.jurnal.unshift(obj);
+        showToast("Catatan Jurnal Am disimpan!");
+      }
+
+      resetJVForm();
+      recalculateAll();
+      triggerRealtimeSync();
+    }
+
+    function editJV(targetIndex) {
+      const data = getActiveData();
+      const item = data.jurnal[targetIndex];
+      if (!item) return;
+      document.getElementById('edit-jv-index').value = targetIndex;
+      document.getElementById('jv-tarikh').value = item.tarikh;
+      document.getElementById('jv-ref').value = item.ref;
+      document.getElementById('jv-pembayar').value = item.pembayarPenerima || '';
+      document.getElementById('jv-narasi').value = item.narasi;
+
+      const container = document.getElementById('jv-rows-container');
+      container.innerHTML = '';
+      item.rows.forEach(r => {
+        addJVRow(r.akaun, r.kategori, r.debit, r.kredit);
+      });
+
+      document.getElementById('jv-form-title').innerText = "Edit Catatan Jurnal Am";
+      document.getElementById('btn-save-jv').innerText = "Kemaskini Jurnal";
+    }
+
+    function deleteJV(targetIndex) {
+      confirmModal("Padam catatan Jurnal Am ini?", () => {
+        const data = getActiveData();
+        if (targetIndex >= 0 && targetIndex < data.jurnal.length) {
+          data.jurnal.splice(targetIndex, 1);
+          recalculateAll();
+          triggerRealtimeSync();
+          showToast("Catatan Jurnal dipadam.");
+        }
+      });
+    }
+
+    function resetJVForm() {
+      document.getElementById('form-jurnal').reset();
+      document.getElementById('edit-jv-index').value = "-1";
+      document.getElementById('jv-rows-container').innerHTML = '';
+      addJVRow();
+      addJVRow();
+      document.getElementById('jv-form-title').innerText = "INPUT CATATAN JURNAL AM BAHARU (DOUBLE-ENTRY)";
+      document.getElementById('btn-save-jv').innerText = "+ Simpan Catatan Jurnal";
+    }
+
+    function saveInvois(e) {
+      e.preventDefault();
+      const data = getActiveData();
+      const idx = parseInt(document.getElementById('edit-inv-index').value);
+      const no = document.getElementById('inv-no').value.trim();
+
+      if (idx < 0) {
+        const isDup = data.invois.some(i => i.no.toLowerCase() === no.toLowerCase());
+        if (isDup) {
+          showToast("Ralat: No. Invois Jualan ini telah wujud!");
+          return;
+        }
+      }
+
+      const obj = {
+        tarikh: document.getElementById('inv-tarikh').value,
+        no: no,
+        pelanggan: document.getElementById('inv-pelanggan').value,
+        status: document.getElementById('inv-status').value,
+        akaun: document.getElementById('inv-akaun').value,
+        kategori: document.getElementById('inv-kategori').value,
+        keterangan: document.getElementById('inv-keterangan').value,
+        amaun: parseFloat(document.getElementById('inv-amaun').value) || 0
+      };
+
+      if (idx >= 0) {
+        data.invois[idx] = obj;
+        showToast("Invois Jualan dikemaskini!");
+      } else {
+        data.invois.unshift(obj);
+        showToast("Invois Jualan disimpan!");
+      }
+      resetInvForm();
+      recalculateAll();
+      triggerRealtimeSync();
+    }
+
+    function editInv(targetIndex) {
+      const data = getActiveData();
+      const item = data.invois[targetIndex];
+      if (!item) return;
+      document.getElementById('edit-inv-index').value = targetIndex;
+      document.getElementById('inv-tarikh').value = item.tarikh;
+      document.getElementById('inv-no').value = item.no;
+      document.getElementById('inv-pelanggan').value = item.pelanggan;
+      document.getElementById('inv-status').value = item.status;
+      document.getElementById('inv-akaun').value = item.akaun || '';
+      document.getElementById('inv-kategori').value = item.kategori || 'Hasil / Jualan (Revenue)';
+      document.getElementById('inv-keterangan').value = item.keterangan;
+      document.getElementById('inv-amaun').value = item.amaun;
+      document.getElementById('inv-form-title').innerText = "Edit Invois Jualan";
+      document.getElementById('btn-save-inv').innerText = "Kemaskini Invois";
+    }
+
+    function deleteInv(targetIndex) {
+      confirmModal("Padam Invois Jualan ini?", () => {
+        const data = getActiveData();
+        if (targetIndex >= 0 && targetIndex < data.invois.length) {
+          data.invois.splice(targetIndex, 1);
+          recalculateAll();
+          triggerRealtimeSync();
+          showToast("Invois dipadam.");
+        }
+      });
+    }
+
+    function resetInvForm() {
+      document.getElementById('form-invois').reset();
+      document.getElementById('edit-inv-index').value = "-1";
+      document.getElementById('inv-form-title').innerText = "Rekod Invois Jualan Baharu";
+      document.getElementById('btn-save-inv').innerText = "+ Simpan Invois Jualan";
+    }
+
+    function saveAset(e) {
+      e.preventDefault();
+      const data = getActiveData();
+      const idx = parseInt(document.getElementById('edit-ast-index').value);
+      const nama = document.getElementById('ast-nama').value.trim();
+
+      if (idx < 0) {
+        const isDup = data.aset.some(a => a.nama.toLowerCase() === nama.toLowerCase());
+        if (isDup) {
+          showToast("Ralat: Nama Aset Tetap ini telah wujud dalam pendaftaran!");
+          return;
+        }
+      }
+
+      const obj = {
+        nama: nama,
+        kategori: document.getElementById('ast-kategori').value,
+        tarikh: document.getElementById('ast-tarikh').value,
+        kos: parseFloat(document.getElementById('ast-kos').value) || 0,
+        kadar: parseFloat(document.getElementById('ast-kadar').value) || 0
+      };
+
+      if (idx >= 0) {
+        data.aset[idx] = obj;
+        showToast("Aset Tetap dikemaskini!");
+      } else {
+        data.aset.unshift(obj);
+        showToast("Aset Tetap MFRS 116 didaftarkan!");
+      }
+      resetAstForm();
+      recalculateAll();
+      triggerRealtimeSync();
+    }
+
+    function editAst(targetIndex) {
+      const data = getActiveData();
+      const item = data.aset[targetIndex];
+      if (!item) return;
+      document.getElementById('edit-ast-index').value = targetIndex;
+      document.getElementById('ast-nama').value = item.nama;
+      document.getElementById('ast-kategori').value = item.kategori;
+      document.getElementById('ast-tarikh').value = item.tarikh;
+      document.getElementById('ast-kos').value = item.kos;
+      document.getElementById('ast-kadar').value = item.kadar;
+      document.getElementById('ast-form-title').innerText = "Edit Aset Tetap";
+      document.getElementById('btn-save-ast').innerText = "Kemaskini Aset";
+    }
+
+    function deleteAst(targetIndex) {
+      confirmModal("Padam Aset Tetap ini?", () => {
+        const data = getActiveData();
+        if (targetIndex >= 0 && targetIndex < data.aset.length) {
+          data.aset.splice(targetIndex, 1);
+          recalculateAll();
+          triggerRealtimeSync();
+          showToast("Aset dipadam.");
+        }
+      });
+    }
+
+    function resetAstForm() {
+      document.getElementById('form-aset').reset();
+      document.getElementById('edit-ast-index').value = "-1";
+      document.getElementById('ast-form-title').innerText = "Daftar Aset Tetap Baharu (MFRS 116)";
+      document.getElementById('btn-save-ast').innerText = "+ Daftar Aset Tetap";
+    }
+
+    function autoGenerateDepreciationJV() {
+      const data = getActiveData();
+      const yr = appState.selectedYear === 'ALL' ? '2026' : appState.selectedYear;
+      let totDep = 0;
+      data.aset.forEach(a => {
+        const dep = calcAccumulatedDepreciation(a, yr);
+        totDep += dep.yearly;
+      });
+
+      if (totDep <= 0) {
+        showToast("Tiada aset berdaftar untuk dikira susut nilai.");
+        return;
+      }
+
+      const ref = `JV-SUSUTNILAI-${yr}`;
+      const existingIdx = data.jurnal.findIndex(j => j.ref === ref);
+      
+      const depExpAcc = data.coa.find(c => c.kategori.includes('Belanja') && c.nama.toLowerCase().includes('susut nilai')) || { kod: '5300', nama: 'Belanja Susut Nilai Aset Tetap' };
+      const depAccAcc = data.coa.find(c => c.kategori.includes('Aset') && c.nama.toLowerCase().includes('susut nilai')) || { kod: '1250', nama: 'Susut Nilai Terkumpul Aset Tetap' };
+
+      const jvObj = {
+        ref: ref,
+        tarikh: `${yr}-12-31`,
+        pembayarPenerima: "Automasi MFRS 116 Engine",
+        narasi: `Pelarasan Susut Nilai Aset Tetap Tahunan (${yr})`,
+        rows: [
+          { akaun: `${depExpAcc.kod} - ${depExpAcc.nama}`, kategori: "Belanja Operasi", debit: totDep, kredit: 0 },
+          { akaun: `${depAccAcc.kod} - ${depAccAcc.nama}`, kategori: "Aset Bukan Semasa", debit: 0, kredit: totDep }
+        ]
+      };
+
+      if (existingIdx >= 0) {
+        data.jurnal[existingIdx] = jvObj;
+      } else {
+        data.jurnal.unshift(jvObj);
+      }
+
+      recalculateAll();
+      triggerRealtimeSync();
+      showToast(`Jurnal Susut Nilai (${fmtRM(totDep)}) berjaya dijana!`);
+    }
+
+    function addElaunRow(nama = '', amaun = '0.00') {
+      const container = document.getElementById('elaun-container');
+      const div = document.createElement('div');
+      div.className = "flex items-center gap-2 row-elaun";
+      div.innerHTML = `
+        <input type="text" value="${nama}" placeholder="Nama Elaun (cth: Transport)" class="w-1/2 p-1.5 border border-slate-300 rounded text-xs input-elaun-nama">
+        <input type="number" step="0.01" value="${amaun}" oninput="calcGajiTotals()" placeholder="0.00" class="w-1/2 p-1.5 border border-slate-300 rounded text-xs input-elaun-amaun">
+        <button type="button" onclick="this.parentElement.remove(); calcGajiTotals();" class="text-rose-500 hover:text-rose-700 px-1"><i class="fa-solid fa-xmark"></i></button>
+      `;
+      container.appendChild(div);
+      calcGajiTotals();
+    }
+
+    function addPotonganRow(nama = '', amaun = '0.00') {
+      const container = document.getElementById('potongan-container');
+      const div = document.createElement('div');
+      div.className = "flex items-center gap-2 row-potongan";
+      div.innerHTML = `
+        <input type="text" value="${nama}" placeholder="Nama Potongan (cth: Pinjaman)" class="w-1/2 p-1.5 border border-slate-300 rounded text-xs input-potongan-nama">
+        <input type="number" step="0.01" value="${amaun}" oninput="calcGajiTotals()" placeholder="0.00" class="w-1/2 p-1.5 border border-slate-300 rounded text-xs input-potongan-amaun">
+        <button type="button" onclick="this.parentElement.remove(); calcGajiTotals();" class="text-rose-500 hover:text-rose-700 px-1"><i class="fa-solid fa-xmark"></i></button>
+      `;
+      container.appendChild(div);
+      calcGajiTotals();
+    }
+
+    function calcGajiTotals() {
+      const pokok = parseFloat(document.getElementById('gaji-pokok').value) || 0;
+      let totElaun = 0;
+      let totPotongan = 0;
+
+      document.querySelectorAll('.input-elaun-amaun').forEach(el => totElaun += parseFloat(el.value) || 0);
+      document.querySelectorAll('.input-potongan-amaun').forEach(el => totPotongan += parseFloat(el.value) || 0);
+
+      const kwsp = parseFloat(document.getElementById('gaji-kwsp').value) || 0;
+      const perkeso = parseFloat(document.getElementById('gaji-perkeso').value) || 0;
+
+      const gajiKasar = pokok + totElaun;
+      const gajiBersih = gajiKasar - totPotongan;
+      const kosMajikan = gajiKasar + kwsp + perkeso;
+
+      document.getElementById('summary-gaji-kasar').innerText = fmtRM(gajiKasar);
+      document.getElementById('summary-gaji-bersih').innerText = fmtRM(gajiBersih);
+      document.getElementById('summary-kos-majikan').innerText = fmtRM(kosMajikan);
+    }
+
+    function saveGaji(e) {
+      e.preventDefault();
+      const data = getActiveData();
+      const idx = parseInt(document.getElementById('edit-gaji-index').value);
+      const nama = document.getElementById('gaji-nama').value.trim();
+      const bulan = document.getElementById('gaji-bulan').value.trim();
+
+      if (idx < 0) {
+        const isDup = data.gaji.some(g => g.nama.toLowerCase() === nama.toLowerCase() && g.bulan.toLowerCase() === bulan.toLowerCase());
+        if (isDup) {
+          showToast("Ralat: Rekod gaji pekerja untuk bulan ini telah wujud!");
+          return;
+        }
+      }
+
+      const elaunList = [];
+      document.querySelectorAll('.row-elaun').forEach(r => {
+        elaunList.push({
+          nama: r.querySelector('.input-elaun-nama').value,
+          amaun: parseFloat(r.querySelector('.input-elaun-amaun').value) || 0
+        });
+      });
+
+      const potonganList = [];
+      document.querySelectorAll('.row-potongan').forEach(r => {
+        potonganList.push({
+          nama: r.querySelector('.input-potongan-nama').value,
+          amaun: parseFloat(r.querySelector('.input-potongan-amaun').value) || 0
+        });
+      });
+
+      const obj = {
+        nama: nama,
+        bulan: bulan,
+        pokok: parseFloat(document.getElementById('gaji-pokok').value) || 0,
+        elaunList: elaunList,
+        potonganList: potonganList,
+        kwsp: parseFloat(document.getElementById('gaji-kwsp').value) || 0,
+        perkeso: parseFloat(document.getElementById('gaji-perkeso').value) || 0
+      };
+
+      if (idx >= 0) {
+        data.gaji[idx] = obj;
+        showToast("Rekod Gaji dikemaskini!");
+      } else {
+        data.gaji.unshift(obj);
+        showToast("Rekod Gaji MFRS 119 disimpan!");
+      }
+      resetGajiForm();
+      recalculateAll();
+      triggerRealtimeSync();
+    }
+
+    function editGaji(targetIndex) {
+      const data = getActiveData();
+      const item = data.gaji[targetIndex];
+      if (!item) return;
+      document.getElementById('edit-gaji-index').value = targetIndex;
+      document.getElementById('gaji-nama').value = item.nama;
+      document.getElementById('gaji-bulan').value = item.bulan;
+      document.getElementById('gaji-pokok').value = item.pokok;
+      document.getElementById('gaji-kwsp').value = item.kwsp || 0;
+      document.getElementById('gaji-perkeso').value = item.perkeso || 0;
+
+      document.getElementById('elaun-container').innerHTML = '';
+      if (item.elaunList) {
+        item.elaunList.forEach(el => addElaunRow(el.nama, el.amaun));
+      } else { addElaunRow(); }
+
+      document.getElementById('potongan-container').innerHTML = '';
+      if (item.potonganList) {
+        item.potonganList.forEach(pot => addPotonganRow(pot.nama, pot.amaun));
+      } else { addPotonganRow(); }
+
+      document.getElementById('gaji-form-title').innerText = "Edit Rekod Gaji Pekerja";
+      document.getElementById('btn-save-gaji').innerText = "Kemaskini Rekod Gaji";
+      calcGajiTotals();
+    }
+
+    function deleteGaji(targetIndex) {
+      confirmModal("Padam rekod gaji ini?", () => {
+        const data = getActiveData();
+        if (targetIndex >= 0 && targetIndex < data.gaji.length) {
+          data.gaji.splice(targetIndex, 1);
+          recalculateAll();
+          triggerRealtimeSync();
+          showToast("Rekod gaji dipadam.");
+        }
+      });
+    }
+
+    function resetGajiForm() {
+      document.getElementById('form-gaji').reset();
+      document.getElementById('edit-gaji-index').value = "-1";
+      document.getElementById('elaun-container').innerHTML = '';
+      document.getElementById('potongan-container').innerHTML = '';
+      addElaunRow();
+      addPotonganRow();
+      document.getElementById('gaji-form-title').innerText = "Sistem Pengurusan Gaji Pekerja (MFRS 119)";
+      document.getElementById('btn-save-gaji').innerText = "+ Proses Rekod Gaji (MFRS 119)";
+      calcGajiTotals();
+    }
+
+    function renderAllTables() {
+      renderCOATable();
+      renderBukuTunaiTable();
+      renderJVTable();
+      renderInvoisTable();
+      renderAsetTable();
+      renderGajiTable();
+    }
+
+    function renderCOATable() {
+      const data = getActiveData();
+      const tbody = document.getElementById('tbl-coa-body');
+      if (!tbody) return;
+      tbody.innerHTML = data.coa.map((c, i) => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-2.5 px-3 font-semibold text-slate-800">${c.kod}</td>
+          <td class="py-2.5 px-3 text-slate-700">${c.nama}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium">${c.kategori}</span></td>
+          <td class="py-2.5 px-3 text-right font-semibold">${fmtRM(c.baki)}</td>
+          <td class="py-2.5 px-3 text-center space-x-1">
+            <button onclick="editCOA(${i})" class="text-sky-600 hover:text-sky-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button onclick="deleteCOA(${i})" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash-can"></i></button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // RENDERING BUKU TUNAI TABLE WITH RESIT & REF NO
+    function renderBukuTunaiTable() {
+      const data = getActiveData();
+      const tbody = document.getElementById('tbl-bt-body');
+      if (!tbody) return;
+      const filtered = filterByYear(data.bukuTunai, 'tarikh');
+      tbody.innerHTML = filtered.map((b) => {
+        const originalIndex = data.bukuTunai.indexOf(b);
+        const filteredIndex = filtered.indexOf(b);
+        const isMasuk = b.jenis.includes("Masuk");
+        const hasResit = Boolean(b.resitData);
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-3 text-slate-600">${b.tarikh}</td>
+            <td class="py-2.5 px-3 font-mono font-bold text-slate-800">
+              ${b.ref || 'BT-000'}
+              ${hasResit ? `
+                <button onclick="viewBTReceipt(${filteredIndex})" title="Lihat Resit: ${b.resitName || 'Fail'}" class="ml-1 text-[10px] bg-emerald-100 text-emerald-800 hover:bg-emerald-200 px-1.5 py-0.5 rounded border border-emerald-300 inline-flex items-center gap-1">
+                  <i class="fa-solid fa-paperclip"></i> Resit
+                </button>
+              ` : ''}
+            </td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded ${isMasuk ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'} text-[10px] font-semibold">${b.jenis}</span></td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">${b.akaun}</td>
+            <td class="py-2.5 px-3 text-slate-500">${b.kategori}</td>
+            <td class="py-2.5 px-3 text-slate-600">${b.keterangan}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-emerald-600">${isMasuk ? fmtRM(b.amaun) : '-'}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-rose-600">${!isMasuk ? fmtRM(b.amaun) : '-'}</td>
+            <td class="py-2.5 px-3 text-center space-x-1">
+              <button onclick="editBT(${originalIndex})" class="text-sky-600 hover:text-sky-800 p-1" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button onclick="deleteBT(${originalIndex})" class="text-rose-600 hover:text-rose-800 p-1" title="Padam"><i class="fa-solid fa-trash-can"></i></button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderJVTable() {
+      const data = getActiveData();
+      const tbody = document.getElementById('tbl-jv-body');
+      if (!tbody) return;
+      const filtered = filterByYear(data.jurnal, 'tarikh');
+      tbody.innerHTML = filtered.map((j) => {
+        const originalIndex = data.jurnal.indexOf(j);
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-3 text-slate-600">${j.tarikh}</td>
+            <td class="py-2.5 px-3 font-bold text-indigo-700">${j.ref}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-700">${j.pembayarPenerima || '-'}</td>
+            <td class="py-2.5 px-3 text-slate-600">${j.narasi}</td>
+            <td class="py-2.5 px-3">
+              ${j.rows.map(r => `
+                <div class="text-[11px]">${r.akaun} - <span class="${r.debit > 0 ? 'text-emerald-700 font-bold' : 'text-slate-500'}">Dr: ${fmtRM(r.debit)}</span> | <span class="${r.kredit > 0 ? 'text-rose-700 font-bold' : 'text-slate-500'}">Cr: ${fmtRM(r.kredit)}</span></div>
+              `).join('')}
+            </td>
+            <td class="py-2.5 px-3 text-center space-x-1">
+              <button onclick="editJV(${originalIndex})" class="text-sky-600 hover:text-sky-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button onclick="deleteJV(${originalIndex})" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash-can"></i></button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderInvoisTable() {
+      const data = getActiveData();
+      const tbody = document.getElementById('tbl-inv-body');
+      if (!tbody) return;
+      const filtered = filterByYear(data.invois, 'tarikh');
+      tbody.innerHTML = filtered.map((inv) => {
+        const originalIndex = data.invois.indexOf(inv);
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-3 text-slate-600">${inv.tarikh}</td>
+            <td class="py-2.5 px-3 font-semibold text-slate-800">${inv.no}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-700">${inv.pelanggan}</td>
+            <td class="py-2.5 px-3 text-slate-600">${inv.keterangan}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded ${inv.status.includes('Belum') ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'} text-[10px] font-semibold">${inv.status}</span></td>
+            <td class="py-2.5 px-3 text-right font-bold text-slate-800">${fmtRM(inv.amaun)}</td>
+            <td class="py-2.5 px-3 text-center space-x-1">
+              <button onclick="editInv(${originalIndex})" class="text-sky-600 hover:text-sky-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button onclick="deleteInv(${originalIndex})" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash-can"></i></button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAsetTable() {
+      const data = getActiveData();
+      const tbody = document.getElementById('tbl-ast-body');
+      if (!tbody) return;
+      const filtered = filterByYear(data.aset, 'tarikh');
+      const yr = appState.selectedYear === 'ALL' ? '2026' : appState.selectedYear;
+
+      tbody.innerHTML = filtered.map((a) => {
+        const originalIndex = data.aset.indexOf(a);
+        const dep = calcAccumulatedDepreciation(a, yr);
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-3 font-bold text-slate-800">${a.nama}</td>
+            <td class="py-2.5 px-3 text-slate-600">${a.kategori}</td>
+            <td class="py-2.5 px-3 text-slate-500">${a.tarikh}</td>
+            <td class="py-2.5 px-3 text-right font-semibold">${fmtRM(a.kos)}</td>
+            <td class="py-2.5 px-3 text-center">${a.kadar}%</td>
+            <td class="py-2.5 px-3 text-right text-rose-600 font-semibold">${fmtRM(dep.yearly)}</td>
+            <td class="py-2.5 px-3 text-right text-amber-700 font-semibold">${fmtRM(dep.accum)}</td>
+            <td class="py-2.5 px-3 text-right text-emerald-700 font-bold">${fmtRM(dep.nbv)}</td>
+            <td class="py-2.5 px-3 text-center space-x-1">
+              <button onclick="editAst(${originalIndex})" class="text-sky-600 hover:text-sky-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button onclick="deleteAst(${originalIndex})" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash-can"></i></button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderGajiTable() {
+      const data = getActiveData();
+      const tbody = document.getElementById('tbl-gaji-body');
+      if (!tbody) return;
+      tbody.innerHTML = data.gaji.map((g) => {
+        const originalIndex = data.gaji.indexOf(g);
+        const totElaun = g.elaunList ? g.elaunList.reduce((a, b) => a + Number(b.amaun || 0), 0) : 0;
+        const totPotongan = g.potonganList ? g.potonganList.reduce((a, b) => a + Number(b.amaun || 0), 0) : 0;
+        const gajiKasar = g.pokok + totElaun;
+        const gajiBersih = gajiKasar - totPotongan;
+        const kosMajikan = gajiKasar + Number(g.kwsp || 0) + Number(g.perkeso || 0);
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-3 font-bold text-slate-800">${g.nama}</td>
+            <td class="py-2.5 px-3 text-slate-600">${g.bulan}</td>
+            <td class="py-2.5 px-3 text-right font-medium">${fmtRM(g.pokok)}</td>
+            <td class="py-2.5 px-3 text-right text-emerald-600">${fmtRM(totElaun)}</td>
+            <td class="py-2.5 px-3 text-right text-rose-600">${fmtRM(totPotongan)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-indigo-700">${fmtRM(gajiBersih)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-slate-800">${fmtRM(kosMajikan)}</td>
+            <td class="py-2.5 px-3 text-center space-x-1">
+              <button onclick="editGaji(${originalIndex})" class="text-sky-600 hover:text-sky-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button onclick="deleteGaji(${originalIndex})" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash-can"></i></button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderCompanyTable() {
+      const tbody = document.getElementById('tbl-companies-body');
+      if (!tbody) return;
+      tbody.innerHTML = appState.companies.map((c) => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-2.5 px-3 font-bold text-slate-800">${c.nama}</td>
+          <td class="py-2.5 px-3 text-slate-600">${c.ssm || '-'}</td>
+          <td class="py-2.5 px-3 text-slate-500">${c.telefon || '-'}</td>
+          <td class="py-2.5 px-3 font-mono text-[11px] text-slate-700">${c.sheetId || 'Belum Disambung'}</td>
+          <td class="py-2.5 px-3 text-center space-x-1">
+            <button onclick="editCompanyModal('${c.id}')" class="text-sky-600 hover:text-sky-800 p-1"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderReports() {
+      renderDashboardKPIs();
+      renderJadualAsetReport();
+      renderLejarView();
+      renderTBView();
+      renderPNLView();
+      renderBSView();
+    }
+
+    function renderDashboardKPIs() {
+      const data = getActiveData();
+      let totalHasil = 0;
+      let totalBelanja = 0;
+      const yr = appState.selectedYear === 'ALL' ? '2026' : appState.selectedYear;
+
+      filterByYear(data.invois, 'tarikh').forEach(inv => {
+        totalHasil += parseFloat(inv.amaun) || 0;
+      });
+
+      filterByYear(data.bukuTunai, 'tarikh').forEach(bt => {
+        const amt = parseFloat(bt.amaun) || 0;
+        if (bt.jenis.includes("Masuk")) totalHasil += amt;
+        else totalBelanja += amt;
+      });
+
+      filterByYear(data.aset, 'tarikh').forEach(ast => {
+        const dep = calcAccumulatedDepreciation(ast, yr);
+        totalBelanja += dep.yearly;
+      });
+
+      const netProfit = totalHasil - totalBelanja;
+
+      let cumulativeNetCash = 0;
+      filterUpToYear(data.invois, 'tarikh', yr).forEach(inv => {
+        if (inv.status && inv.status.includes('Telah')) cumulativeNetCash += Number(inv.amaun || 0);
+      });
+      filterUpToYear(data.bukuTunai, 'tarikh', yr).forEach(bt => {
+        const amt = Number(bt.amaun || 0);
+        if (bt.jenis.includes("Masuk")) cumulativeNetCash += amt;
+        else cumulativeNetCash -= amt;
+      });
+
+      const cashAcc = data.coa.find(c => c.kategori.includes('Aset Semasa') && (c.nama.toLowerCase().includes('tunai') || c.nama.toLowerCase().includes('bank'))) || { baki: 0 };
+      const tunaiBank = (Number(cashAcc.baki) || 0) + cumulativeNetCash;
+
+      setElText('dash-hasil', fmtRM(totalHasil));
+      setElText('dash-belanja', fmtRM(totalBelanja));
+      setElText('dash-untung', fmtRM(netProfit));
+      setElText('dash-tunai', fmtRM(tunaiBank));
+
+      if (myChart) {
+        myChart.data.datasets[0].data = [totalHasil, totalBelanja, netProfit];
+        myChart.update();
+      }
+    }
+
+    function renderJadualAsetReport() {
+      const data = getActiveData();
+      const yr = appState.selectedYear === 'ALL' ? '2026' : appState.selectedYear;
+      setElText('report-asset-period', appState.selectedYear === 'ALL'
+        ? 'Bagi Semua Tahun Kewangan (Multi-Year)'
+        : `Bagi Tahun Berakhir 31 Disember ${yr}`);
+
+      let totKos = 0;
+      let totSusut = 0;
+      let totAccum = 0;
+      let totNBV = 0;
+
+      const filtered = filterUpToYear(data.aset, 'tarikh', yr);
+      const tbody = document.getElementById('tbl-rpt-ast-body');
+      if (!tbody) return;
+
+      tbody.innerHTML = filtered.map(a => {
+        const dep = calcAccumulatedDepreciation(a, yr);
+        totKos += a.kos;
+        totSusut += dep.yearly;
+        totAccum += dep.accum;
+        totNBV += dep.nbv;
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-3 font-bold text-slate-800">${a.nama}</td>
+            <td class="py-2.5 px-3 text-slate-600">${a.kategori}</td>
+            <td class="py-2.5 px-3 text-slate-500">${a.tarikh}</td>
+            <td class="py-2.5 px-3 text-right font-semibold">${fmtRM(a.kos)}</td>
+            <td class="py-2.5 px-3 text-center">${a.kadar}%</td>
+            <td class="py-2.5 px-3 text-right text-rose-600 font-semibold">${fmtRM(dep.yearly)}</td>
+            <td class="py-2.5 px-3 text-right text-amber-700 font-semibold">${fmtRM(dep.accum)}</td>
+            <td class="py-2.5 px-3 text-right text-emerald-700 font-bold">${fmtRM(dep.nbv)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      setElText('rpt-ast-kos', fmtRM(totKos));
+      setElText('rpt-ast-susut', fmtRM(totAccum));
+      setElText('rpt-ast-nbv', fmtRM(totNBV));
+    }
+
+    function renderTBView() {
+      const data = getActiveData();
+      const yr = appState.selectedYear === 'ALL' ? '2026' : appState.selectedYear;
+      setElText('tb-period-title', appState.selectedYear === 'ALL'
+        ? 'Sehingga Semua Tahun Kewangan (Multi-Year)'
+        : `Sehingga 31 Disember ${yr}`);
+
+      const tbody = document.getElementById('tbl-tb-body');
+      if (!tbody) return;
+
+      if (!data.coa || data.coa.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-slate-400">Tiada akaun berdaftar.</td></tr>';
+        return;
+      }
+
+      let totalDebit = 0;
+      let totalKredit = 0;
+
+      const rowsHTML = data.coa.map(acc => {
+        const isCreditAcc = ['Ekuiti', 'Liabiliti Semasa', 'Liabiliti Bukan Semasa', 'Hasil', 'Liabiliti'].some(k => (acc.kategori || '').includes(k));
+        const isRealAccount = ['Aset', 'Liabiliti', 'Ekuiti'].some(k => (acc.kategori || '').includes(k));
+        const initBal = Number(acc.baki || 0);
+
+        let deb = !isCreditAcc && initBal > 0 ? initBal : (!isCreditAcc && initBal < 0 ? Math.abs(initBal) : 0);
+        let kre = isCreditAcc && initBal > 0 ? initBal : (isCreditAcc && initBal < 0 ? Math.abs(initBal) : 0);
+
+        const filterFn = isRealAccount ? filterUpToYear : filterByYear;
+
+        // 1. Buku Tunai
+        filterFn(data.bukuTunai, 'tarikh', yr).forEach(bt => {
+          const amt = Number(bt.amaun || 0);
+          const isMasuk = bt.jenis.includes("Masuk");
+          const isCashBankAcc = (acc.kategori.includes('Aset Semasa') && (acc.nama.toLowerCase().includes('tunai') || acc.nama.toLowerCase().includes('bank')));
+
+          if (isAccountMatch(bt.akaun, acc.kod, acc.nama)) {
+            if (isMasuk) kre += amt;
+            else deb += amt;
+          } else if (isCashBankAcc && !isAccountMatch(bt.akaun, acc.kod, acc.nama)) {
+            if (isMasuk) deb += amt;
+            else kre += amt;
+          }
+        });
+
+        // 2. Jurnal Am
+        filterFn(data.jurnal, 'tarikh', yr).forEach(j => {
+          if (j.rows && Array.isArray(j.rows)) {
+            j.rows.forEach(r => {
+              if (isAccountMatch(r.akaun, acc.kod, acc.nama)) {
+                deb += Number(r.debit || 0);
+                kre += Number(r.kredit || 0);
+              }
+            });
+          }
+        });
+
+        // 3. Invois Jualan
+        filterFn(data.invois, 'tarikh', yr).forEach(inv => {
+          const amt = Number(inv.amaun || 0);
+          const isRevenueAcc = isAccountMatch(inv.akaun, acc.kod, acc.nama) || (acc.kategori.toLowerCase().includes('hasil') && isAccountMatch(inv.akaun, acc.kod, acc.nama));
+          const isDebtorAcc = acc.kategori.includes('Aset Semasa') && (acc.nama.toLowerCase().includes('penghutang') || acc.nama.toLowerCase().includes('belum terima'));
+          const isBankAcc = acc.kategori.includes('Aset Semasa') && (acc.nama.toLowerCase().includes('bank') || acc.nama.toLowerCase().includes('tunai'));
+
+          if (isRevenueAcc) {
+            kre += amt;
+          } else if (inv.status.includes('Belum') && isDebtorAcc) {
+            deb += amt;
+          } else if (inv.status.includes('Telah') && isBankAcc) {
+            deb += amt;
+          }
+        });
+
+        // 4. Aset & Susut Nilai Terkumpul
+        filterUpToYear(data.aset, 'tarikh', yr).forEach(ast => {
+          const dep = calcAccumulatedDepreciation(ast, yr);
+
+          if (acc.kategori.includes('Aset Bukan Semasa') && !acc.nama.toLowerCase().includes('susut nilai')) {
+            if (isAccountMatch(ast.nama, acc.kod, acc.nama) || acc.nama.toLowerCase().includes('peralatan') || acc.nama.toLowerCase().includes('aset teti')) {
+              deb += ast.kos;
+            }
+          }
+
+          if (acc.kategori.includes('Aset Bukan Semasa') && acc.nama.toLowerCase().includes('susut nilai')) {
+            kre += dep.accum;
+          }
+          if (acc.kategori.includes('Belanja') && acc.nama.toLowerCase().includes('susut nilai')) {
+            deb += dep.yearly;
+          }
+        });
+
+        // 5. Gaji
+        filterFn(data.gaji, 'tarikh', yr).forEach(g => {
+          const totElaun = g.elaunList ? g.elaunList.reduce((a, b) => a + Number(b.amaun || 0), 0) : 0;
+          const gajiKasar = Number(g.pokok || 0) + totElaun;
+          const kosMajikan = gajiKasar + Number(g.kwsp || 0) + Number(g.perkeso || 0);
+
+          if (acc.kategori.includes('Belanja') && acc.nama.toLowerCase().includes('gaji')) {
+            deb += kosMajikan;
+          } else if (acc.kategori.includes('Aset Semasa') && (acc.nama.toLowerCase().includes('bank') || acc.nama.toLowerCase().includes('tunai'))) {
+            kre += kosMajikan;
+          }
+        });
+
+        let netDeb = 0;
+        let netKre = 0;
+
+        if (deb >= kre) {
+          netDeb = deb - kre;
+        } else {
+          netKre = kre - deb;
+        }
+
+        totalDebit += netDeb;
+        totalKredit += netKre;
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2 px-3 font-bold text-slate-800">${acc.kod}</td>
+            <td class="py-2 px-3 text-slate-700">${acc.nama}</td>
+            <td class="py-2 px-3 text-right font-semibold text-emerald-700">${netDeb > 0 ? fmtRM(netDeb) : '-'}</td>
+            <td class="py-2 px-3 text-right font-semibold text-rose-700">${netKre > 0 ? fmtRM(netKre) : '-'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.innerHTML = rowsHTML;
+      setElText('tb-total-debit', fmtRM(totalDebit));
+      setElText('tb-total-kredit', fmtRM(totalKredit));
+    }
+
+    function getAccountPNLBalance(acc, yr) {
+      const data = getActiveData();
+      const isHasil = ['Hasil', 'Revenue', 'Jualan'].some(k => (acc.kategori || '').toLowerCase().includes(k.toLowerCase()));
+      let amt = 0;
+
+      const invs = yr === 'ALL' ? data.invois : data.invois.filter(i => getYearFromDate(i.tarikh) === yr);
+      const bts = yr === 'ALL' ? data.bukuTunai : data.bukuTunai.filter(b => getYearFromDate(b.tarikh) === yr);
+      const jvs = yr === 'ALL' ? data.jurnal : data.jurnal.filter(j => getYearFromDate(j.tarikh) === yr);
+      const asts = yr === 'ALL' ? data.aset : data.aset.filter(a => Number(getYearFromDate(a.tarikh)) <= Number(yr));
+
+      if (isHasil) {
+        invs.forEach(inv => {
+          if (isAccountMatch(inv.akaun, acc.kod, acc.nama)) {
+            amt += Number(inv.amaun || 0);
+          }
+        });
+        bts.forEach(bt => {
+          if (bt.jenis.includes("Masuk") && isAccountMatch(bt.akaun, acc.kod, acc.nama)) {
+            amt += Number(bt.amaun || 0);
+          }
+        });
+        jvs.forEach(j => {
+          if (j.rows && Array.isArray(j.rows)) {
+            j.rows.forEach(r => {
+              if (isAccountMatch(r.akaun, acc.kod, acc.nama)) {
+                amt += (Number(r.kredit || 0) - Number(r.debit || 0));
+              }
+            });
+          }
+        });
+      } else {
+        bts.forEach(bt => {
+          if (!bt.jenis.includes("Masuk") && isAccountMatch(bt.akaun, acc.kod, acc.nama)) {
+            amt += Number(bt.amaun || 0);
+          }
+        });
+        jvs.forEach(j => {
+          if (j.rows && Array.isArray(j.rows)) {
+            j.rows.forEach(r => {
+              if (isAccountMatch(r.akaun, acc.kod, acc.nama)) {
+                amt += (Number(r.debit || 0) - Number(r.kredit || 0));
+              }
+            });
+          }
+        });
+        if (acc.nama.toLowerCase().includes('susut nilai')) {
+          asts.forEach(ast => {
+            const dep = calcAccumulatedDepreciation(ast, yr);
+            amt += dep.yearly;
+          });
+        }
+      }
+
+      return amt;
+    }
+
+    function computePNLForYear(yr) {
+      const data = getActiveData();
+      let totHasil = 0;
+      let totBelanja = 0;
+
+      data.coa.forEach(acc => {
+        const isHasil = ['Hasil', 'Revenue', 'Jualan'].some(k => (acc.kategori || '').toLowerCase().includes(k.toLowerCase()));
+        const isBelanja = ['Belanja', 'Kos', 'Expense'].some(k => (acc.kategori || '').toLowerCase().includes(k.toLowerCase()));
+
+        if (isHasil) {
+          totHasil += getAccountPNLBalance(acc, yr);
+        } else if (isBelanja) {
+          totBelanja += getAccountPNLBalance(acc, yr);
+        }
+      });
+
+      return { hasil: totHasil, belanja: totBelanja, net: totHasil - totBelanja };
+    }
+
+    function computeBSForYear(yr) {
+      const data = getActiveData();
+      let cumulativeProfit = 0;
+      const startYr = 2024;
+      const targetYr = yr === 'ALL' ? 2026 : Number(yr);
+
+      for (let y = startYr; y <= targetYr; y++) {
+        const p = computePNLForYear(String(y));
+        cumulativeProfit += p.net;
+      }
+
+      let totAccumSusut = 0;
+      let totKosAset = 0;
+      const asts = filterUpToYear(data.aset, 'tarikh', yr);
+      asts.forEach(ast => {
+        const dep = calcAccumulatedDepreciation(ast, yr);
+        totKosAset += ast.kos;
+        totAccumSusut += dep.accum;
+      });
+
+      let cumulativeNetCash = 0;
+      filterUpToYear(data.invois, 'tarikh', yr).forEach(inv => {
+        if (inv.status && inv.status.includes('Telah')) cumulativeNetCash += Number(inv.amaun || 0);
+      });
+      filterUpToYear(data.bukuTunai, 'tarikh', yr).forEach(bt => {
+        const amt = Number(bt.amaun || 0);
+        if (bt.jenis.includes("Masuk")) cumulativeNetCash += amt;
+        else cumulativeNetCash -= amt;
+      });
+
+      const cashAcc = data.coa.find(c => c.kategori.includes('Aset Semasa') && (c.nama.toLowerCase().includes('tunai') || c.nama.toLowerCase().includes('bank'))) || { baki: 0 };
+      const initCash = Number(cashAcc.baki) || 0;
+      const tunaiBank = initCash + cumulativeNetCash;
+
+      const nonCurrentAcc = data.coa.find(c => c.kategori.includes('Aset Bukan Semasa') && !c.nama.toLowerCase().includes('susut nilai')) || { baki: 0 };
+      const initNonCurrent = Number(nonCurrentAcc.baki) || 0;
+
+      const asetBukanSemasa = Math.max(0, (initNonCurrent + totKosAset) - totAccumSusut);
+      const totalAssets = tunaiBank + asetBukanSemasa;
+
+      const equityAcc = data.coa.find(c => c.kategori.includes('Ekuiti')) || { baki: 0 };
+      const initEquity = Number(equityAcc.baki) || 0;
+      const equity = initEquity + cumulativeProfit;
+
+      return { asetBukanSemasa: asetBukanSemasa, tunaiBank: tunaiBank, totalAssets: totalAssets, equity: equity };
+    }
+
+    function renderPNLView() {
+      const data = getActiveData();
+      const yr = appState.selectedYear === 'ALL' ? '2026' : appState.selectedYear;
+      const prevYr = appState.selectedYear === 'ALL' ? null : String(Number(yr) - 1);
+
+      setElText('pnl-period-title', appState.selectedYear === 'ALL'
+        ? 'Bagi Semua Tahun Kewangan (Multi-Year)'
+        : `Bagi Tahun Berakhir 31 Disember ${yr}`);
+
+      setElText('pnl-col-curr', `RM (${yr})`);
+      setElText('pnl-col-prev', prevYr ? `RM (${prevYr})` : 'RM (-)');
+
+      let hasilItems = [];
+      let belanjaItems = [];
+
+      let totalHasilCurr = 0;
+      let totalHasilPrev = 0;
+      let totalBelanjaCurr = 0;
+      let totalBelanjaPrev = 0;
+
+      data.coa.forEach(acc => {
+        const isHasil = ['Hasil', 'Revenue', 'Jualan'].some(k => (acc.kategori || '').toLowerCase().includes(k.toLowerCase()));
+        const isBelanja = ['Belanja', 'Kos', 'Expense'].some(k => (acc.kategori || '').toLowerCase().includes(k.toLowerCase()));
+
+        if (!isHasil && !isBelanja) return;
+
+        const valCurr = getAccountPNLBalance(acc, yr);
+        const valPrev = prevYr ? getAccountPNLBalance(acc, prevYr) : 0;
+
+        if (valCurr !== 0 || (prevYr && valPrev !== 0)) {
+          if (isHasil) {
+            hasilItems.push({ kod: acc.kod, nama: acc.nama, curr: valCurr, prev: valPrev });
+            totalHasilCurr += valCurr;
+            totalHasilPrev += valPrev;
+          } else if (isBelanja) {
+            belanjaItems.push({ kod: acc.kod, nama: acc.nama, curr: valCurr, prev: valPrev });
+            totalBelanjaCurr += valCurr;
+            totalBelanjaPrev += valPrev;
+          }
+        }
+      });
+
+      const netProfitCurr = totalHasilCurr - totalBelanjaCurr;
+      const netProfitPrev = totalHasilPrev - totalBelanjaPrev;
+
+      const hasilEl = document.getElementById('pnl-hasil-list');
+      if (hasilEl) {
+        if (hasilItems.length === 0) {
+          hasilEl.innerHTML = `<div class="py-1 text-slate-400 italic">Tiada akaun hasil dengan nilai bagi tempoh ini.</div>`;
+        } else {
+          hasilEl.innerHTML = hasilItems.map(item => `
+            <div class="grid grid-cols-12 py-1 text-slate-700 hover:bg-slate-50 transition">
+              <span class="col-span-6 font-medium">${item.kod} - ${item.nama}</span>
+              <span class="col-span-3 text-right font-semibold">${fmtRM(item.curr)}</span>
+              <span class="col-span-3 text-right font-medium text-slate-500">${prevYr ? fmtRM(item.prev) : '-'}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      const belanjaEl = document.getElementById('pnl-belanja-list');
+      if (belanjaEl) {
+        if (belanjaItems.length === 0) {
+          belanjaEl.innerHTML = `<div class="py-1 text-slate-400 italic">Tiada akaun belanja dengan nilai bagi tempoh ini.</div>`;
+        } else {
+          belanjaEl.innerHTML = belanjaItems.map(item => `
+            <div class="grid grid-cols-12 py-1 text-slate-700 hover:bg-slate-50 transition">
+              <span class="col-span-6 font-medium">${item.kod} - ${item.nama}</span>
+              <span class="col-span-3 text-right font-semibold">${fmtRM(item.curr)}</span>
+              <span class="col-span-3 text-right font-medium text-slate-500">${prevYr ? fmtRM(item.prev) : '-'}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      setElText('pnl-total-hasil-curr', fmtRM(totalHasilCurr));
+      setElText('pnl-total-hasil-prev', prevYr ? fmtRM(totalHasilPrev) : '-');
+
+      setElText('pnl-total-belanja-curr', fmtRM(totalBelanjaCurr));
+      setElText('pnl-total-belanja-prev', prevYr ? fmtRM(totalBelanjaPrev) : '-');
+
+      setElText('pnl-net-profit-curr', fmtRM(netProfitCurr));
+      setElText('pnl-net-profit-prev', prevYr ? fmtRM(netProfitPrev) : '-');
+    }
+
+    function renderBSView() {
+      const yr = appState.selectedYear === 'ALL' ? '2026' : appState.selectedYear;
+      const prevYr = appState.selectedYear === 'ALL' ? null : String(Number(yr) - 1);
+
+      setElText('bs-period-title', appState.selectedYear === 'ALL'
+        ? 'Pada Semua Tahun Kewangan (Multi-Year)'
+        : `Pada 31 Disember ${yr}`);
+
+      setElText('bs-col-curr', `RM (${yr})`);
+      setElText('bs-col-prev', prevYr ? `RM (${prevYr})` : 'RM (-)');
+
+      const curr = computeBSForYear(yr);
+      const prev = prevYr ? computeBSForYear(prevYr) : { asetBukanSemasa: 0, tunaiBank: 0, totalAssets: 0, equity: 0 };
+
+      const nonCurrEl = document.getElementById('bs-non-current-assets');
+      if (nonCurrEl) {
+        nonCurrEl.innerHTML = `
+          <div class="grid grid-cols-12 py-0.5 text-slate-700">
+            <span class="col-span-6">Peralatan & Aset Tetap (Bersih)</span>
+            <span class="col-span-3 text-right font-semibold">${fmtRM(curr.asetBukanSemasa)}</span>
+            <span class="col-span-3 text-right font-medium text-slate-500">${prevYr ? fmtRM(prev.asetBukanSemasa) : '-'}</span>
+          </div>
+        `;
+      }
+
+      const currEl = document.getElementById('bs-current-assets');
+      if (currEl) {
+        currEl.innerHTML = `
+          <div class="grid grid-cols-12 py-0.5 text-slate-700">
+            <span class="col-span-6">Tunai & Bank</span>
+            <span class="col-span-3 text-right font-semibold">${fmtRM(curr.tunaiBank)}</span>
+            <span class="col-span-3 text-right font-medium text-slate-500">${prevYr ? fmtRM(prev.tunaiBank) : '-'}</span>
+          </div>
+        `;
+      }
+
+      const equityEl = document.getElementById('bs-equity');
+      if (equityEl) {
+        equityEl.innerHTML = `
+          <div class="grid grid-cols-12 py-0.5 text-slate-700">
+            <span class="col-span-6">Modal Pemilik & Untung Terkumpul</span>
+            <span class="col-span-3 text-right font-semibold">${fmtRM(curr.equity)}</span>
+            <span class="col-span-3 text-right font-medium text-slate-500">${prevYr ? fmtRM(prev.equity) : '-'}</span>
+          </div>
+        `;
+      }
+
+      setElText('bs-total-assets-curr', fmtRM(curr.totalAssets));
+      setElText('bs-total-assets-prev', prevYr ? fmtRM(prev.totalAssets) : '-');
+
+      setElText('bs-total-liab-equity-curr', fmtRM(curr.equity));
+      setElText('bs-total-liab-equity-prev', prevYr ? fmtRM(prev.equity) : '-');
+    }
+
+    function renderLejarView() {
+      const data = getActiveData();
+      const lejarSel = document.getElementById('lejar-select-account');
+      const tbody = document.getElementById('tbl-lejar-body');
+      if (!tbody) return;
+
+      if (!lejarSel || !data.coa || data.coa.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-slate-400">Tiada akaun berdaftar dalam COA.</td></tr>';
+        return;
+      }
+
+      let selectedAccCode = lejarSel.value;
+      if (!selectedAccCode && data.coa.length > 0) {
+        selectedAccCode = data.coa[0].kod;
+        lejarSel.value = selectedAccCode;
+      }
+
+      const accObj = data.coa.find(c => c.kod === selectedAccCode);
+      if (!accObj) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-slate-400">Sila pilih akaun.</td></tr>';
+        return;
+      }
+
+      const isCreditAcc = ['Ekuiti', 'Liabiliti Semasa', 'Liabiliti Bukan Semasa', 'Hasil', 'Liabiliti'].some(k => (accObj.kategori || '').includes(k));
+
+      let transactions = [];
+
+      const initBal = Number(accObj.baki || 0);
+      transactions.push({
+        tarikh: '2026-01-01',
+        sumber: 'Baki Permulaan',
+        narasi: 'Baki Awal Akaun',
+        debit: !isCreditAcc && initBal > 0 ? initBal : (!isCreditAcc && initBal < 0 ? Math.abs(initBal) : 0),
+        kredit: isCreditAcc && initBal > 0 ? initBal : (isCreditAcc && initBal < 0 ? Math.abs(initBal) : 0)
+      });
+
+      filterUpToYear(data.bukuTunai, 'tarikh', appState.selectedYear).forEach(bt => {
+        const isTarget = isAccountMatch(bt.akaun, accObj.kod, accObj.nama);
+        const isCashBankAcc = accObj.kategori.includes('Aset Semasa') && (accObj.nama.toLowerCase().includes('tunai') || accObj.nama.toLowerCase().includes('bank'));
+        const amt = Number(bt.amaun || 0);
+        const isMasuk = bt.jenis.includes("Masuk");
+
+        if (isTarget) {
+          transactions.push({
+            tarikh: bt.tarikh,
+            sumber: 'Buku Tunai',
+            narasi: bt.keterangan || bt.jenis,
+            debit: isMasuk ? amt : 0,
+            kredit: !isMasuk ? amt : 0
+          });
+        } else if (isCashBankAcc && !isAccountMatch(bt.akaun, accObj.kod, accObj.nama)) {
+          transactions.push({
+            tarikh: bt.tarikh,
+            sumber: 'Buku Tunai',
+            narasi: `${bt.jenis}: ${bt.keterangan} (${bt.akaun})`,
+            debit: isMasuk ? amt : 0,
+            kredit: !isMasuk ? amt : 0
+          });
+        }
+      });
+
+      filterUpToYear(data.jurnal, 'tarikh', appState.selectedYear).forEach(j => {
+        if (j.rows && Array.isArray(j.rows)) {
+          j.rows.forEach(r => {
+            if (isAccountMatch(r.akaun, accObj.kod, accObj.nama)) {
+              transactions.push({
+                tarikh: j.tarikh,
+                sumber: `Jurnal Am (${j.ref || 'JV'})`,
+                narasi: j.narasi || 'Catatan Jurnal',
+                debit: Number(r.debit || 0),
+                kredit: Number(r.kredit || 0)
+              });
+            }
+          });
+        }
+      });
+
+      filterUpToYear(data.invois, 'tarikh', appState.selectedYear).forEach(inv => {
+        const amt = Number(inv.amaun || 0);
+        const isRevenueAcc = isAccountMatch(inv.akaun, accObj.kod, accObj.nama);
+        const isDebtorBankAcc = accObj.kategori.includes('Aset Semasa') && (accObj.nama.toLowerCase().includes('bank') || accObj.nama.toLowerCase().includes('tunai'));
+
+        if (isRevenueAcc) {
+          transactions.push({
+            tarikh: inv.tarikh,
+            sumber: `Invois (${inv.no})`,
+            narasi: `Jualan: ${inv.pelanggan} - ${inv.keterangan}`,
+            debit: 0,
+            kredit: amt
+          });
+        } else if (isDebtorBankAcc && inv.status.includes('Telah Dibayar')) {
+          transactions.push({
+            tarikh: inv.tarikh,
+            sumber: `Invois (${inv.no})`,
+            narasi: `Bayaran Invois: ${inv.pelanggan}`,
+            debit: amt,
+            kredit: 0
+          });
+        }
+      });
+
+      filterUpToYear(data.aset, 'tarikh', appState.selectedYear).forEach(ast => {
+        const kos = Number(ast.kos || 0);
+        const yr = appState.selectedYear === 'ALL' ? '2026' : appState.selectedYear;
+        const dep = calcAccumulatedDepreciation(ast, yr);
+
+        if (accObj.kategori.includes('Aset Bukan Semasa') && !accObj.nama.toLowerCase().includes('susut nilai') && isAccountMatch(ast.nama, accObj.kod, accObj.nama)) {
+          transactions.push({
+            tarikh: ast.tarikh,
+            sumber: 'Daftar Aset',
+            narasi: `Belian Aset: ${ast.nama}`,
+            debit: kos,
+            kredit: 0
+          });
+        }
+        if (accObj.kategori.includes('Aset Bukan Semasa') && accObj.nama.toLowerCase().includes('susut nilai') && dep.accum > 0) {
+          transactions.push({
+            tarikh: ast.tarikh,
+            sumber: 'Susut Nilai Aset',
+            narasi: `Susut Nilai Terkumpul: ${ast.nama}`,
+            debit: 0,
+            kredit: dep.accum
+          });
+        }
+        if (accObj.kategori.includes('Belanja') && accObj.nama.toLowerCase().includes('susut nilai') && dep.yearly > 0) {
+          transactions.push({
+            tarikh: ast.tarikh,
+            sumber: 'Susut Nilai Aset',
+            narasi: `Belanja Susut Nilai: ${ast.nama}`,
+            debit: dep.yearly,
+            kredit: 0
+          });
+        }
+      });
+
+      transactions.sort((a, b) => String(a.tarikh).localeCompare(String(b.tarikh)));
+
+      let curBal = 0;
+      tbody.innerHTML = transactions.map(t => {
+        if (isCreditAcc) {
+          curBal += (t.kredit - t.debit);
+        } else {
+          curBal += (t.debit - t.kredit);
+        }
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-3 text-slate-600">${t.tarikh}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 border text-[10px] font-bold">${t.sumber}</span></td>
+            <td class="py-2.5 px-3 text-slate-700">${t.narasi}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-emerald-600">${t.debit > 0 ? fmtRM(t.debit) : '-'}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-rose-600">${t.kredit > 0 ? fmtRM(t.kredit) : '-'}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-slate-900">${fmtRM(curBal)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openCompanyModal() {
+      document.getElementById('edit-comp-id').value = '';
+      document.getElementById('m-comp-nama').value = '';
+      document.getElementById('m-comp-ssm').value = '';
+      document.getElementById('m-comp-telefon').value = '';
+      document.getElementById('m-comp-sheet').value = '';
+      document.getElementById('modal-company-title').innerText = "Tambah Syarikat / GS ID Baharu";
+      document.getElementById('modal-company').classList.remove('hidden');
+    }
+
+    function editCompanyModal(id) {
+      const c = appState.companies.find(comp => comp.id === id);
+      if (!c) return;
+      document.getElementById('edit-comp-id').value = id;
+      document.getElementById('m-comp-nama').value = c.nama;
+      document.getElementById('m-comp-ssm').value = c.ssm || '';
+      document.getElementById('m-comp-telefon').value = c.telefon || '';
+      document.getElementById('m-comp-sheet').value = c.sheetId || '';
+      document.getElementById('modal-company-title').innerText = "Edit Syarikat / GS ID";
+      document.getElementById('modal-company').classList.remove('hidden');
+    }
+
+    function closeCompanyModal() {
+      document.getElementById('modal-company').classList.add('hidden');
+    }
+
+    function saveCompanyModal(e) {
+      e.preventDefault();
+      const editId = document.getElementById('edit-comp-id').value;
+      const nama = document.getElementById('m-comp-nama').value;
+      const ssm = document.getElementById('m-comp-ssm').value;
+      const telefon = document.getElementById('m-comp-telefon').value;
+      const rawSheet = document.getElementById('m-comp-sheet').value;
+      const sheetId = cleanSheetId(rawSheet);
+
+      if (editId) {
+        const c = appState.companies.find(comp => comp.id === editId);
+        if (c) {
+          c.nama = nama; c.ssm = ssm; c.telefon = telefon; c.sheetId = sheetId;
+        }
+      } else {
+        const newCompId = 'biz_' + Date.now();
+        const newComp = {
+          id: newCompId,
+          nama: nama, ssm: ssm, telefon: telefon, sheetId: sheetId, isFetched: false
+        };
+        appState.companies.push(newComp);
+        appState.companyData[newCompId] = {
+          coa: JSON.parse(JSON.stringify(DEFAULT_COA)),
+          bukuTunai: [],
+          jurnal: [],
+          invois: [],
+          aset: [],
+          gaji: []
+        };
+        appState.currentCompanyId = newCompId;
+      }
+
+      closeCompanyModal();
+      updateCompanySelector();
+      recalculateAll();
+      triggerRealtimeSync();
+      showToast("Maklumat syarikat disimpan!");
+    }
+
+    function openAssetCatModal() {
+      document.getElementById('modal-asset-cat').classList.remove('hidden');
+    }
+
+    function closeAssetCatModal() {
+      document.getElementById('modal-asset-cat').classList.add('hidden');
+    }
+
+    function saveCustomAssetCategory(e) {
+      e.preventDefault();
+      const nama = document.getElementById('m-cat-nama').value;
+      const kadar = parseFloat(document.getElementById('m-cat-kadar').value) || 10;
+
+      const sel = document.getElementById('ast-kategori');
+      const opt = document.createElement('option');
+      opt.value = `${nama} (${kadar}%)`;
+      opt.innerText = `${nama} (${kadar}%)`;
+      sel.appendChild(opt);
+      sel.value = opt.value;
+
+      document.getElementById('ast-kadar').value = kadar;
+      closeAssetCatModal();
+      showToast("Kategori Aset Baharu Ditambah!");
+    }
+
+    function updateDepreciationRateFromCat(catVal) {
+      let match = catVal.match(/\((\d+(\.\d+)%)?\)/);
+      if (match && match[1]) {
+        document.getElementById('ast-kadar').value = match[1];
+      }
+    }
+
+    function confirmModal(msg, callback) {
+      document.getElementById('confirm-msg').innerText = msg;
+      confirmCallback = callback;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function closeConfirmModal(accepted) {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      if (accepted && typeof confirmCallback === 'function') {
+        confirmCallback();
+      }
+      confirmCallback = null;
+    }
+  </script>
+</body>
+</html>
